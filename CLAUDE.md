@@ -13,3 +13,5 @@ Paper plugin (Paper 26.4, Java 25): register and log in on joining, with a manda
 - Build and test with `sh gradlew build`. Test on a scratch Paper server with its own port, never on the running servers. TEST_PROTOCOL.md lists the in-game checks.
 
 [Plugin conventions](https://github.com/ucucraft/ucucraft-map/blob/main/CONVENTIONS.md) · [Workspace map](https://github.com/ucucraft/ucucraft-map/blob/main/WORKSPACE_MAP.md)
+
+- Known bugs and what is still to test live in [TESTING.md](TESTING.md), one GitHub issue per entry. Add an entry when you find a bug or leave something untested, then run `scripts/sync_issues.py` from ucucraft/.github to open its issue.

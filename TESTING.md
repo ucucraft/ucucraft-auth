@@ -1,0 +1,70 @@
+# Testing and known bugs
+
+This file feeds the repo's GitHub issues. Each `###` entry under **Known bugs** becomes a Bug issue, and each one under **To test** a Testing issue. After adding entries, run `python3 scripts/sync_issues.py <path to this checkout>` from [ucucraft/.github](https://github.com/ucucraft/.github). It opens the missing issues and writes their numbers after the headings. When an issue is closed, remove its entry.
+
+## Known bugs
+
+### Headless test bot is kicked for invalid move packets through ViaVersion · #1
+
+A mineflayer 26.1 bot joining a Paper 26.4 server through ViaVersion and ViaBackwards 5.13.2 is kicked with "Invalid move player packet" as soon as it sends movement. This happens with no UCUCraft plugin installed, so it is a test tooling problem, not an Auth bug. Automated runs drop the bot's movement packets (see CLAUDE.md), which means walking while waiting to log in has never been exercised automatically.
+
+- Reproduce: scratch server with only ViaVersion and ViaBackwards, join with mineflayer `version: '26.1'`, let physics run.
+- Fix by finding a client library that speaks 26.4, or a Via setting that converts the 26.1 movement packet correctly.
+
+## To test
+
+### Full login flow with a real 26.4 client and a real Telegram bot · #2
+
+**Kind:** Needs testing · **Environment:** scratch Paper 26.4 server, real 26.4 client, a test bot from @BotFather
+
+Every check so far used a headless 26.1 client through ViaVersion and a fake Bot API. Run [TEST_PROTOCOL.md](TEST_PROTOCOL.md) steps 1 to 5 with the real client and real Telegram:
+
+- [ ] Register, get a code, send it to the bot, get in
+- [ ] Telegram approval: Approve lets you in, Deny kicks you
+- [ ] Password mode: wrong tries, the last one kicks and messages Telegram; the right one sends **Not me**, which kicks and switches back to Telegram mode
+- [ ] IP mode: trusted IP goes straight in; after `/auth ip remove`, **Approve and trust this IP** adds it back
+- [ ] `/auth forgot` sends an approval
+- [ ] The `t.me` link opens the bot with the code already filled in
+
+### Waiting players can't walk, interact or get hurt · #3
+
+**Kind:** Needs testing · **Environment:** real 26.4 client (headless bots can't move, see the known bug)
+
+- [ ] Walking, jumping, flying with an elytra and riding are blocked until login
+- [ ] Breaking and placing blocks, opening containers, dropping and picking up items are refused
+- [ ] Chat and every command except `/login`, `/register` and `/auth` are refused
+- [ ] Mobs and other players can't damage a waiting player
+- [ ] The action bar countdown and the timeout kick work
+
+### Limbo inventory and position survive a server crash · #4
+
+**Kind:** Needs testing · **Environment:** scratch server
+
+- [ ] Join carrying items, away from spawn, and kill the server process (`kill -9`) while waiting to log in
+- [ ] Restart, join, log in: inventory, armour, XP and position come back from `limbo/<uuid>.yml`
+- [ ] The file is deleted after a successful restore
+
+### Rollout on a copy of the live server · #5
+
+**Kind:** Needs testing · **Environment:** a copy of the live server's plugins and player data, never the live server
+
+- [ ] Existing players are asked to register on their first join and keep their inventory and position
+- [ ] Operators and the console still have every admin command
+- [ ] Other plugins that act on join (Countries, Weather, Mobs pack prompt, Tickets) don't act on a player who hasn't logged in yet, or do so harmlessly
+- [ ] The resource pack prompts and Auth's freeze don't fight
+
+### Many players joining at once · #6
+
+**Kind:** Needs testing · **Environment:** scratch server, 10 or more clients or bots
+
+Password hashing runs off the main thread (PBKDF2, 600,000 iterations).
+
+- [ ] Ten players registering or logging in within a few seconds don't drop the server's TPS
+- [ ] `accounts.json` stays valid after many writes in a row and after a crash mid-write
+
+### Ukrainian messages in game and in Telegram · #7
+
+**Kind:** Needs testing
+
+- [ ] With `language: uk`, read every prompt, error, kick message and bot message for wording and length
+- [ ] Telegram buttons fit on a phone screen

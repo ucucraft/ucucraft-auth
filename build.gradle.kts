@@ -6,6 +6,11 @@ plugins {
 group = "net.ucucraft"
 version = "0.9.0"
 
+sourceSets {
+    // The lobby world, a Minestom server the proxy runs in its own class loader (see LobbyHost).
+    create("lobby")
+}
+
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
@@ -27,6 +32,28 @@ dependencies {
     testImplementation("org.yaml:snakeyaml:2.4")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // The lobby speaks exactly one Minecraft version, which must be the game server's.
+    // Build for another with -PminestomVersion=2026.12.14a-26.4 (versions: net.minestom:minestom on Maven Central).
+    "lobbyImplementation"("net.minestom:minestom:" + (findProperty("minestomVersion") ?: "2026.12.17a-26.4.1"))
+    // Minestom logs through SLF4J; this sends it to java.util.logging, which ends in Velocity's log.
+    "lobbyRuntimeOnly"("org.slf4j:slf4j-jdk14:2.0.20")
+}
+
+// The lobby's classes and every jar it needs, packed into the plugin jar under lobby/ with an index.
+val lobbyJar = tasks.register<Jar>("lobbyJar") {
+    archiveFileName.set("lobby-server.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("lobby-jar"))
+    from(sourceSets["lobby"].output)
+}
+val lobbyBundle = tasks.register<Sync>("lobbyBundle") {
+    val runtime = configurations["lobbyRuntimeClasspath"]
+    from(lobbyJar)
+    from(runtime)
+    into(layout.buildDirectory.dir("lobby-bundle/lobby"))
+    doLast {
+        val names = destinationDir.listFiles()!!.filter { it.name.endsWith(".jar") }.map { it.name }.sorted()
+        destinationDir.resolve("index.txt").writeText(names.joinToString("\n") + "\n")
+    }
 }
 
 java {
@@ -38,7 +65,12 @@ tasks {
         options.encoding = "UTF-8"
         options.release.set(25)
     }
+    named<JavaCompile>("compileLobbyJava") {
+        options.encoding = "UTF-8"
+        options.release.set(25)
+    }
     processResources {
+        from(lobbyBundle.map { it.destinationDir.parentFile })
         filteringCharset = "UTF-8"
         val props = mapOf("version" to project.version)
         inputs.properties(props)

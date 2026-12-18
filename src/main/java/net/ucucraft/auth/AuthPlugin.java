@@ -72,6 +72,11 @@ public final class AuthPlugin extends JavaPlugin implements Listener, Host {
         getServer().getServicesManager().register(net.ucucraft.auth.api.AuthApi.class, new Api(backendAccounts), this, ServicePriority.Normal);
         ticker = Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::refreshBackend, 20 * 30, 20 * 30);
         getLogger().info("Behind the proxy: logins happen there; reading accounts from " + backendFile);
+        if (c.bool("backend.spawns.enabled", true)) {
+            Path parties = getDataFolder().toPath().resolve(c.string("backend.parties-file", "parties.json")).normalize();
+            getServer().getPluginManager().registerEvents(new Spawns(this, parties,
+                    c.integer("backend.spawns.radius", 4000), c.integer("backend.spawns.min-distance", 500)), this);
+        }
     }
 
     private void refreshBackend() {

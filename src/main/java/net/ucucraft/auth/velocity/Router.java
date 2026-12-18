@@ -28,6 +28,7 @@ final class Router {
     private final ProxyAuth plugin;
     private final AuthCore core;
     private final Packs packs;
+    private final Parties parties;
     /** Players the router has let through to the game server. Read on Velocity's event threads. */
     private final Set<UUID> admitted = ConcurrentHashMap.newKeySet();
     /** Logged in and waiting to join the game, in order. */
@@ -41,10 +42,11 @@ final class Router {
     /** The game server was down since the packs were last read, so they may have changed. */
     private boolean packsStale = true;
 
-    Router(ProxyAuth plugin, AuthCore core, Packs packs) {
+    Router(ProxyAuth plugin, AuthCore core, Packs packs, Parties parties) {
         this.plugin = plugin;
         this.core = core;
         this.packs = packs;
+        this.parties = parties;
     }
 
     void configure(Conf c) {
@@ -121,6 +123,11 @@ final class Router {
             }
             Player p = found.get();
             if (connecting.contains(id) || packs.loading(id)) continue;
+            if (!parties.open(p)) {
+                // The world hasn't opened yet: wait in the lobby, forming parties.
+                p.sendActionBar(core.lang().plain("lobby.bar-launch"));
+                continue;
+            }
             if (!gameUp) {
                 p.sendActionBar(core.lang().plain("proxy.bar-waiting"));
                 continue;
@@ -160,14 +167,20 @@ final class Router {
         Player p = e.getPlayer();
         UUID id = p.getUniqueId();
         Optional<RegisteredServer> limbo = limbo();
-        if (e.kickedDuringServerConnect()) {
-            // The game server is not taking players yet; the player stays in the limbo and in the queue.
-            e.setResult(KickedFromServerEvent.Notify.create(core.lang().prefixed("proxy.starting")));
-            return;
-        }
         Optional<Component> reason = e.getServerKickReason();
         String text = reason.map(r -> PlainTextComponentSerializer.plainText().serialize(r).toLowerCase(Locale.ROOT)).orElse("");
         boolean restart = reason.isEmpty() || restartReasons.stream().anyMatch(text::contains);
+        if (e.kickedDuringServerConnect()) {
+            if (restart) {
+                // The game server is not taking players yet; the player stays in the limbo and in the queue.
+                e.setResult(KickedFromServerEvent.Notify.create(core.lang().prefixed("proxy.starting")));
+                return;
+            }
+            // Refused for good (whitelist, ban, full): say why instead of trying again every two seconds.
+            e.setResult(KickedFromServerEvent.DisconnectPlayer.create(reason.orElse(core.lang().plain("proxy.lost"))));
+            plugin.later(() -> queue.remove(id));
+            return;
+        }
         if (!restart || limbo.isEmpty()) {
             e.setResult(KickedFromServerEvent.DisconnectPlayer.create(reason.orElse(core.lang().plain("proxy.lost"))));
             return;

@@ -16,18 +16,18 @@ Works in offline mode (on its own or behind a proxy) and in online mode, where i
 
 ## Lobby on a Velocity proxy
 
-The same jar also runs on a [Velocity](https://papermc.io/software/velocity) proxy, the only address players connect to. Every player first lands in a limbo, a void world from the [PicoLimbo](https://modrinth.com/plugin/picolimbo-java-wrapper) plugin running inside Velocity. There they log in exactly as above and load the server's resource packs, and only then go on to the game server. When the game server restarts or crashes, its players go back to the limbo with "The server is restarting", and once it is up they are sent back by themselves, a few every two seconds. They don't log in again and their resources don't reload. If a pack changed with the restart, the new one loads in the limbo before they go back, so the reload never happens in the middle of the game.
+The same jar also runs on a [Velocity](https://papermc.io/software/velocity) proxy, the only address players connect to. Every player first lands in the lobby, a small island in the sea that the plugin runs inside Velocity itself ([Minestom](https://minestom.net), no second server). Players there see each other, walk about and chat once they've logged in. They log in exactly as above and load the server's resource packs, and only then go on to the game server. When the game server restarts or crashes, its players go back to the limbo with "The server is restarting", and once it is up they are sent back by themselves, a few every two seconds. They don't log in again and their resources don't reload. If a pack changed with the restart, the new one loads in the limbo before they go back, so the reload never happens in the middle of the game.
 
 Setting it up:
 
-1. **Velocity** (4.4.1 or newer, Java 25): put this jar and `pico_limbo_java_wrapper.jar` in its `plugins/`. In `velocity.toml` set `online-mode = false` (as the game server is now), `force-key-authentication = false`, `player-info-forwarding-mode = "MODERN"`, and the servers:
+1. **Velocity** (4.4.1 or newer, Java 25, about 1 GB of memory): put this jar in its `plugins/` and turn on `proxy.lobby.enabled`. In `velocity.toml` set `online-mode = false` (as the game server is now), `force-key-authentication = false`, `player-info-forwarding-mode = "MODERN"`, and the servers:
    ```toml
    [servers]
    limbo = "127.0.0.1:30066"
    game = "127.0.0.1:25566"
    try = ["limbo"]
    ```
-2. **PicoLimbo** (`plugins/pico_limbo_java_wrapper/server.toml`): `bind = "127.0.0.1:30066"`, under `[forwarding]` `method = "MODERN"` and `secret` = the contents of Velocity's `forwarding.secret`. Empty `welcome_message` and `action_bar`, and set the `[commands]` entries (`spawn`, `fly`, `fly_speed`, `transfer`) to `""` so players can't use them.
+2. **The lobby** listens on `proxy.lobby.host` and `port` (127.0.0.1:30066, the `limbo` entry above) and reads Velocity's `forwarding.secret`. It speaks exactly one Minecraft version, which must be the game server's: the jar is built for 26.4.1, and `sh gradlew build -PminestomVersion=2026.12.14a-26.4` builds it for 26.4 (versions are listed under `net.minestom:minestom` on Maven Central). To use a built world instead of the island, copy a vanilla world's `region/` folder to `plugins/ucucraft-auth/lobby-world/region/` and set `proxy.lobby.spawn-*`. With `proxy.lobby.enabled` off, any limbo server can stand at that address instead, such as [PicoLimbo](https://modrinth.com/plugin/picolimbo-java-wrapper) (it accepts every version, but players can't see each other there).
 3. **The game server**: bind it to localhost (`server-ip=127.0.0.1` and its own port in `server.properties`), so only the proxy reaches it. In `config/paper-global.yml` under `proxies.velocity` set `enabled: true`, `online-mode: false` and the same `secret`. Keep this jar there with `backend.enabled: true` and `backend.accounts-file` pointing at the proxy's `plugins/ucucraft-auth/accounts.json`: the game server then holds nobody and only reads the accounts for UcucraftTickets. `/auth` typed on the game server is answered by the proxy.
 4. **Resource packs**: list each pack under `proxy.packs.list` in the proxy's `plugins/ucucraft-auth/config.yml`. `fetch` is the game server's own pack host, where the proxy reads the pack to learn its hash; `url` is where players download it, with `{sha1}` for the hash:
    ```yaml
@@ -44,7 +44,17 @@ Setting it up:
    Then turn off the game server's own sending: `resource-pack.send-on-join: false` in UcucraftItems and UcucraftWeather (Weather also `assume-loaded: true`), and the same for any other plugin that sends a pack. With `proxy.packs.required` (on by default) a player who declines or fails a pack is told how to enable server resource packs and disconnected.
 5. **Restarts**: kicks from the game server whose text or translation key contains one of `proxy.restart-kick-messages` count as a restart. Paper's stop sends `multiplayer.disconnect.server_shutdown`, which is in the list. Any other kick, such as a ban, disconnects the player with its reason. A crash counts as a restart too.
 
-Velocity has no permission defaults: everybody may use `/auth mode`, `ip`, `password` and `logout`, and the admin commands need a permissions plugin on the proxy (LuckPerms) or a name in `proxy.admins`. `/server game` is refused until the player has logged in and loaded the packs. When the proxy itself restarts, players who were logged in get a session, so a linked account rejoins without logging in.
+### Opening a new world with parties
+
+With `proxy.launch.wait` on, players who logged in stay in the lobby until an admin runs `/lobby launch`. Meanwhile they form parties:
+
+- `/party invite <player>` starts a party or adds to yours; the invited player clicks **Accept** (`/party accept`).
+- `/party` lists your party, `/party leave` leaves it, and the leader can `/party kick <player>`.
+- Parties have no size limit. They close at the launch: after it, `/party` only shows who you started with.
+
+At `/lobby launch` everyone is sent in, a few every two seconds. On the game server (backend mode, `backend.parties-file` pointing at the proxy's `parties.json`), each party gets one random safe spot on land, at least `backend.spawns.min-distance` blocks from the others. Its members start a few blocks around it, and it is their respawn point until they sleep in a bed. Everyone else, and anyone who joins later, starts at a random spot of their own. Players who played on the world before the launch keep their place. `/lobby status` shows the parties, and `/lobby close` holds new players in the lobby again. Admins (`ucucraft.auth.admin.launch`, or `proxy.admins`) can go in before the launch.
+
+Velocity has no permission defaults: everybody may use `/auth mode`, `ip`, `password` and `logout`, and the admin commands need a permissions plugin on the proxy (LuckPerms) or a name in `proxy.admins`. `/server game` is refused until the player has logged in and loaded the packs. Players who haven't logged in can't chat. When the game server refuses a player for good (whitelist, ban, full), they are disconnected with its reason instead of waiting. When the proxy itself restarts, players who were logged in get a session, so a linked account rejoins without logging in.
 
 ## Setting up Telegram
 
@@ -119,7 +129,8 @@ Both are read-only and safe from any thread. A Telegram user id is the same for 
 
 - `accounts.json`: every account (name, password hash, mode, Telegram chat id, trusted IPs, registration and last login). If it can't be read, every join is refused and the file is never overwritten until it is fixed.
 - `limbo/<uuid>.yml`: the inventory and position of a player who hasn't logged in yet (Paper on its own only).
-- On the proxy all of it lives in `plugins/ucucraft-auth/` (Velocity names the folder after the plugin id).
+- On the proxy all of it lives in `plugins/ucucraft-auth/` (Velocity names the folder after the plugin id), with `parties.json` (the parties and whether the world is open), `lobby-lib/` (the lobby's jars, unpacked from this one) and optionally `lobby-world/`.
+- On the game server behind the proxy, `spawns.json`: the spot each party was given.
 
 ## Building
 

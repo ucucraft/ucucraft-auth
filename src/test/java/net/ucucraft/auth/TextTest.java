@@ -23,7 +23,7 @@ class TextTest {
     @Test void everyKeyTheCodeUsesExists() throws Exception {
         var en = YamlConfiguration.loadConfiguration(RES.resolve("lang/en.yml").toFile());
         String code = Files.readString(Path.of("src/main/java/net/ucucraft/auth/AuthCore.java"));
-        for (String f : new String[] {"Router", "Packs", "ProxyAuth"})
+        for (String f : new String[] {"Router", "Packs", "ProxyAuth", "Parties"})
             code += Files.readString(Path.of("src/main/java/net/ucucraft/auth/velocity/" + f + ".java"));
         Set<String> keys = new HashSet<>();
         // Dotted strings on lines that talk to Lang; config keys never share a line with it.

@@ -69,6 +69,35 @@ proxy:
   return-per-tick: 3
   # Players who may use the admin commands without a permissions plugin on the proxy.
   admins: []
+  # The lobby world, run inside the proxy (Minestom): players see each other, walk about and chat
+  # while they log in, load the packs and wait. Point velocity.toml's limbo server at host:port.
+  # Off: run PicoLimbo (or any limbo server) there instead.
+  lobby:
+    enabled: false
+    host: "127.0.0.1"
+    port: 30066
+    # Velocity's forwarding secret, read from VELOCITY_FORWARDING_SECRET or this file (relative to
+    # the proxy's folder).
+    secret-file: "forwarding.secret"
+    # A vanilla world folder (with region/) in this plugin's folder to use as the lobby. Missing: a
+    # small island in the sea at 0 0.
+    world: "lobby-world"
+    spawn-x: 0.5
+    spawn-y: 65
+    spawn-z: 0.5
+    spawn-yaw: 0
+    # Players land at random within this many blocks of the spawn, so they don't stand inside each
+    # other. Leave it out for the built-in island (6) or a custom world (0).
+    # spawn-spread: 6
+    # Players who fall below this go back to the spawn.
+    floor: 54
+    # Fixed time of day (6000 is noon).
+    time: 6000
+  # The opening of a new world: with wait on, players who logged in stay in the lobby forming
+  # parties (/party) until an admin runs /lobby launch. Admins (ucucraft.auth.admin.launch) go in
+  # before. At the launch the parties are written to parties.json for the game server's spawns.
+  launch:
+    wait: false
   packs:
     # Kick players who decline or fail a pack. Off: they go on without it.
     required: true
@@ -92,3 +121,13 @@ backend:
   enabled: false
   # The proxy's account file, relative to this plugin's folder.
   accounts-file: "accounts.json"
+  # The proxy's parties.json, relative to this plugin's folder. Once the proxy's /lobby launch has
+  # run, every player who never played here before starts at a random safe spot on land, and the
+  # players of one party share theirs. It is their respawn point too, until they sleep in a bed.
+  parties-file: "parties.json"
+  spawns:
+    enabled: true
+    # Spots are picked this far from the world border's centre at most, and at least min-distance
+    # from each other.
+    radius: 4000
+    min-distance: 500

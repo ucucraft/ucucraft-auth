@@ -10,6 +10,7 @@ import com.velocitypowered.api.event.command.CommandExecuteEvent;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.LoginEvent;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
+import com.velocitypowered.api.event.player.PlayerChatEvent;
 import com.velocitypowered.api.event.player.KickedFromServerEvent;
 import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
 import com.velocitypowered.api.event.player.PlayerResourcePackStatusEvent;
@@ -40,10 +41,10 @@ import net.ucucraft.auth.Who;
 
 /**
  * UCUCraft Auth on the Velocity proxy, the only address players connect to. Every player starts in
- * the limbo (PicoLimbo), logs in there ({@link AuthCore}), gets the resource packs ({@link Packs}) and
+ * the limbo (the built-in lobby world, {@link LobbyHost}, or PicoLimbo), logs in there ({@link AuthCore}), gets the resource packs ({@link Packs}) and
  * only then goes on to the game server ({@link Router}). When the game server restarts the router
  * brings everyone back to the limbo and returns them once it is up, with no second login and no
- * resource reload.
+ * resource reload. Before the world opens, players form {@link Parties} in the lobby.
  */
 public final class ProxyAuth implements Host {
     /** Commands a player may use before logging in. */
@@ -56,6 +57,8 @@ public final class ProxyAuth implements Host {
     private AuthCore core;
     private Packs packs;
     private Router router;
+    private Parties parties;
+    private LobbyHost lobby;
 
     @Inject
     public ProxyAuth(ProxyServer proxy, @DataDirectory Path dataDir) {
@@ -78,26 +81,34 @@ public final class ProxyAuth implements Host {
         call(() -> {
             core.enable();
             packs = new Packs(this, core);
-            router = new Router(this, core, packs);
+            parties = new Parties(this, core);
+            router = new Router(this, core, packs, parties);
+            lobby = new LobbyHost(this);
             settings();
         });
+        // On this thread, before players can join: Minestom binds its port here.
+        lobby.start(core.config());
         main.scheduleAtFixedRate(() -> call(core::tick), 1, 1, TimeUnit.SECONDS);
         main.scheduleAtFixedRate(() -> call(router::tick), 2, 2, TimeUnit.SECONDS);
         var commands = proxy.getCommandManager();
         commands.register(commands.metaBuilder("auth").plugin(this).build(), new Cmd("auth"));
         commands.register(commands.metaBuilder("login").aliases("l").plugin(this).build(), new Cmd("login"));
         commands.register(commands.metaBuilder("register").aliases("reg").plugin(this).build(), new Cmd("register"));
+        commands.register(commands.metaBuilder("party").plugin(this).build(), new PartyCmd());
+        commands.register(commands.metaBuilder("lobby").plugin(this).build(), new LobbyCmd());
     }
 
     /** Applies the proxy part of config.yml; again after /auth reload. */
     void settings() {
         router.configure(core.config());
         packs.configure(core.config());
+        parties.configure(core.config());
     }
 
     @Subscribe
     public void onShutdown(ProxyShutdownEvent e) {
         call(core::disable);
+        if (lobby != null) lobby.stop();
         main.shutdown();
         try {
             main.awaitTermination(5, TimeUnit.SECONDS);
@@ -163,6 +174,16 @@ public final class ProxyAuth implements Host {
         String root = e.getCommand().strip().split(" ", 2)[0].toLowerCase(Locale.ROOT);
         if (OPEN.contains(root)) return;
         e.setResult(CommandExecuteEvent.CommandResult.denied());
+        Who who = who(p);
+        later(() -> core.remind(who));
+    }
+
+    /** Nobody chats before logging in: the lobby is shared, and a password typed into chat must not show. */
+    @Subscribe
+    public void onChat(PlayerChatEvent e) {
+        Player p = e.getPlayer();
+        if (!core.waiting(p.getUniqueId())) return;
+        e.setResult(PlayerChatEvent.ChatResult.denied());
         Who who = who(p);
         later(() -> core.remind(who));
     }
@@ -264,7 +285,7 @@ public final class ProxyAuth implements Host {
      * Velocity has no permission defaults: everyone may manage their own login unless a permissions
      * plugin says no, and admin commands need a permissions plugin's yes or a name in proxy.admins.
      */
-    private boolean allowed(CommandSource s, String permission) {
+    boolean allowed(CommandSource s, String permission) {
         Tristate v = s.getPermissionValue(permission);
         if (permission.equals("ucucraft.auth.use")) return v != Tristate.FALSE;
         if (v == Tristate.TRUE) return true;
@@ -278,6 +299,42 @@ public final class ProxyAuth implements Host {
             @Override public boolean has(String permission) { return true; }
             @Override public void send(Component message) { s.sendMessage(message); }
         };
+    }
+
+    private final class PartyCmd implements SimpleCommand {
+        @Override
+        public void execute(Invocation invocation) {
+            if (!(invocation.source() instanceof Player p)) {
+                invocation.source().sendMessage(core.lang().prefixed("party.players-only"));
+                return;
+            }
+            String[] args = invocation.arguments();
+            later(() -> parties.party(p, args));
+        }
+
+        @Override
+        public List<String> suggest(Invocation invocation) {
+            if (!(invocation.source() instanceof Player p)) return List.of();
+            String[] args = invocation.arguments();
+            if (args.length == 0) args = new String[] {""};
+            return parties.completeParty(p, args);
+        }
+    }
+
+    private final class LobbyCmd implements SimpleCommand {
+        @Override
+        public void execute(Invocation invocation) {
+            Sender sender = sender(invocation.source());
+            String[] args = invocation.arguments();
+            later(() -> parties.lobby(sender, args));
+        }
+
+        @Override
+        public List<String> suggest(Invocation invocation) {
+            String[] args = invocation.arguments();
+            if (args.length == 0) args = new String[] {""};
+            return parties.completeLobby(sender(invocation.source()), args);
+        }
     }
 
     private final class Cmd implements SimpleCommand {

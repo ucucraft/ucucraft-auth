@@ -73,7 +73,7 @@ Password hashing runs off the main thread (PBKDF2, 600,000 iterations).
 
 **Kind:** Needs testing · **Environment:** Velocity 4.4.1 + PicoLimbo 1.16.1 + the game server on one machine, real 26.4 clients, a test bot
 
-Checked so far on a Mac with one vanilla client, a scratch game server, Items and Weather packs and no Telegram: registering and logging in in the limbo, `/server game` refused before login, both packs loaded in the limbo and kept on the game server with no second reload, the game server's stop sending the player back to the limbo and returning them by themselves a second after it was up, a pack changed during the restart loading in the limbo before the return, and the proxy keeping sessions over its own restart. Still to check:
+Checked so far on a Mac with two vanilla 26.4 clients, a scratch game server, Items and Weather packs and no Telegram: the built-in lobby (both players see each other, chat after logging in, chat before it blocked), a party formed with `/party invite` and Accept, `/lobby launch` sending both in to one random jungle spot a few blocks apart with it as their forced respawn point, a whitelist refusal disconnecting instead of retrying, and with PicoLimbo before that: registering and logging in in the limbo, `/server game` refused before login, both packs loaded in the limbo and kept on the game server with no second reload, the game server's stop sending the player back to the limbo and returning them by themselves a second after it was up, a pack changed during the restart loading in the limbo before the return, and the proxy keeping sessions over its own restart. Still to check:
 
 - [ ] Telegram approval and linking from the limbo, and a linked account rejoining after a proxy restart without logging in
 - [ ] Declining the packs shows how to enable them and disconnects; a failed download says so
@@ -83,4 +83,9 @@ Checked so far on a Mac with one vanilla client, a scratch game server, Items an
 - [ ] Simple Voice Chat works behind the proxy (it needs its own proxy setup)
 - [ ] BetterModel's and Countries' packs added to `proxy.packs.list` and their own sending turned off
 - [ ] UcucraftTickets still names linked players with the game server's auth in backend mode
+- [ ] The built-in lobby with many players: chat, the tab list, spawns spread out, falling in the sea brings them back
+- [ ] A player outside any party after `/lobby launch` gets a spot of their own, away from the party spots
+- [ ] The launch with dozens of players: spots are found quickly enough and nobody waits long in the configuration screen
+- [ ] A lobby world copied from a real build (`lobby-world/region/`)
+- [ ] The lobby built for 26.4.1 against a 26.4.1 client and game server (only the 26.4 build was tried)
 - [ ] Paper on its own (no proxy) still registers, logs in, hides the inventory and gives it back: since the login code moved into AuthCore only the unit tests have run there

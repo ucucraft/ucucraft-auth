@@ -14,6 +14,38 @@ Until a player logs in they wait at spawn with an empty inventory, and they can'
 
 Works in offline mode (on its own or behind a proxy) and in online mode, where it adds a second factor. In offline mode it also refuses a second connection with the name of a player who is already on, so nobody can kick someone by typing their name. It refuses the same name in different letter case too.
 
+## Lobby on a Velocity proxy
+
+The same jar also runs on a [Velocity](https://papermc.io/software/velocity) proxy, the only address players connect to. Every player first lands in a limbo, a void world from the [PicoLimbo](https://modrinth.com/plugin/picolimbo-java-wrapper) plugin running inside Velocity. There they log in exactly as above and load the server's resource packs, and only then go on to the game server. When the game server restarts or crashes, its players go back to the limbo with "The server is restarting", and once it is up they are sent back by themselves, a few every two seconds. They don't log in again and their resources don't reload. If a pack changed with the restart, the new one loads in the limbo before they go back, so the reload never happens in the middle of the game.
+
+Setting it up:
+
+1. **Velocity** (4.4.1 or newer, Java 25): put this jar and `pico_limbo_java_wrapper.jar` in its `plugins/`. In `velocity.toml` set `online-mode = false` (as the game server is now), `force-key-authentication = false`, `player-info-forwarding-mode = "MODERN"`, and the servers:
+   ```toml
+   [servers]
+   limbo = "127.0.0.1:30066"
+   game = "127.0.0.1:25566"
+   try = ["limbo"]
+   ```
+2. **PicoLimbo** (`plugins/pico_limbo_java_wrapper/server.toml`): `bind = "127.0.0.1:30066"`, under `[forwarding]` `method = "MODERN"` and `secret` = the contents of Velocity's `forwarding.secret`. Empty `welcome_message` and `action_bar`, and set the `[commands]` entries (`spawn`, `fly`, `fly_speed`, `transfer`) to `""` so players can't use them.
+3. **The game server**: bind it to localhost (`server-ip=127.0.0.1` and its own port in `server.properties`), so only the proxy reaches it. In `config/paper-global.yml` under `proxies.velocity` set `enabled: true`, `online-mode: false` and the same `secret`. Keep this jar there with `backend.enabled: true` and `backend.accounts-file` pointing at the proxy's `plugins/ucucraft-auth/accounts.json`: the game server then holds nobody and only reads the accounts for UcucraftTickets. `/auth` typed on the game server is answered by the proxy.
+4. **Resource packs**: list each pack under `proxy.packs.list` in the proxy's `plugins/ucucraft-auth/config.yml`. `fetch` is the game server's own pack host, where the proxy reads the pack to learn its hash; `url` is where players download it, with `{sha1}` for the hash:
+   ```yaml
+   proxy:
+     packs:
+       list:
+         - name: items
+           fetch: "http://127.0.0.1:8101/pack.zip"
+           url: "http://play.example.com:8101/{sha1}.zip"
+         - name: weather
+           fetch: "http://127.0.0.1:8102/pack.zip"
+           url: "http://play.example.com:8102/{sha1}.zip"
+   ```
+   Then turn off the game server's own sending: `resource-pack.send-on-join: false` in UcucraftItems and UcucraftWeather (Weather also `assume-loaded: true`), and the same for any other plugin that sends a pack. With `proxy.packs.required` (on by default) a player who declines or fails a pack is told how to enable server resource packs and disconnected.
+5. **Restarts**: kicks from the game server whose text or translation key contains one of `proxy.restart-kick-messages` count as a restart. Paper's stop sends `multiplayer.disconnect.server_shutdown`, which is in the list. Any other kick, such as a ban, disconnects the player with its reason. A crash counts as a restart too.
+
+Velocity has no permission defaults: everybody may use `/auth mode`, `ip`, `password` and `logout`, and the admin commands need a permissions plugin on the proxy (LuckPerms) or a name in `proxy.admins`. `/server game` is refused until the player has logged in and loaded the packs. When the proxy itself restarts, players who were logged in get a session, so a linked account rejoins without logging in.
+
 ## Setting up Telegram
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and put its token in `telegram.bot-token`.
@@ -67,7 +99,8 @@ Logging in, registering, `/auth forgot` and `/auth link` need no permission, so 
 
 ## Messages
 
-- Prefix `[Auth]` in Telegram blue `#2aabee`. Text in `lang/en.yml` and `lang/uk.yml`.
+- Prefix `[Auth]` in Telegram blue `#2aabee`. Text in `lang/en.yml` and `lang/uk.yml`, written to the plugin folder on first start. Keys missing from that file come from the bundled copy, so an edited file still gets new messages.
+- On the proxy, the `proxy.*` keys: the restart and waiting messages, the action bar while waiting or loading packs, and the kick screens for declined or failed packs.
 - Chat: login prompts (repeated every 20 seconds while waiting), command replies.
 - Action bar: the countdown to log in, marked under the shared action bar rule.
 - Kick screens for timeouts, wrong passwords, denials and refused joins.
@@ -85,8 +118,9 @@ Both are read-only and safe from any thread. A Telegram user id is the same for 
 ## Files
 
 - `accounts.json`: every account (name, password hash, mode, Telegram chat id, trusted IPs, registration and last login). If it can't be read, every join is refused and the file is never overwritten until it is fixed.
-- `limbo/<uuid>.yml`: the inventory and position of a player who hasn't logged in yet.
+- `limbo/<uuid>.yml`: the inventory and position of a player who hasn't logged in yet (Paper on its own only).
+- On the proxy all of it lives in `plugins/ucucraft-auth/` (Velocity names the folder after the plugin id).
 
 ## Building
 
-`sh gradlew build` (Java 25). Tests cover the login decision for every mode, password hashing, the log filter, link codes and that both language files have every key the code uses.
+`sh gradlew build` (Java 25). One jar for both Paper and Velocity (`plugin.yml` and `velocity-plugin.json`). Tests cover the login decision for every mode, password hashing, the log filter, link codes and that both language files have every key the code uses.

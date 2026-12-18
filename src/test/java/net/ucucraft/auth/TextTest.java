@@ -22,18 +22,22 @@ class TextTest {
     /** Every key the code names, directly or by a known prefix, is in en.yml. */
     @Test void everyKeyTheCodeUsesExists() throws Exception {
         var en = YamlConfiguration.loadConfiguration(RES.resolve("lang/en.yml").toFile());
-        String code = Files.readString(Path.of("src/main/java/net/ucucraft/auth/AuthPlugin.java"));
+        String code = Files.readString(Path.of("src/main/java/net/ucucraft/auth/AuthCore.java"));
+        for (String f : new String[] {"Router", "Packs", "ProxyAuth"})
+            code += Files.readString(Path.of("src/main/java/net/ucucraft/auth/velocity/" + f + ".java"));
         Set<String> keys = new HashSet<>();
         // Dotted strings on lines that talk to Lang; config keys never share a line with it.
         var dotted = Pattern.compile("\"([a-z\\-]+(?:\\.[a-z\\-]+)+)\"");
         for (String line : code.split("\n")) {
-            if (!line.contains("lang.") && !line.contains("notify(")) continue;
+            if (!line.contains("lang.") && !line.contains("lang()") && !line.contains("notify(")) continue;
             var m = dotted.matcher(line);
             while (m.find()) keys.add(m.group(1));
         }
-        keys.removeIf(k -> k.startsWith("ucucraft.") || k.startsWith("welcome.") && k.endsWith("."));
+        keys.removeIf(k -> k.startsWith("ucucraft.") || k.startsWith("proxy.packs.") && !k.startsWith("proxy.packs-") || k.startsWith("welcome.") && k.endsWith("."));
+        keys.add("proxy.packs-declined");
+        keys.add("proxy.packs-failed");
         for (String how : new String[] {"registered", "linked", "password", "telegram", "session", "ip"}) keys.add("welcome." + how);
-        for (var stage : AuthPlugin.Stage.values()) keys.add("bar." + stage.name().toLowerCase());
+        for (var stage : AuthCore.Stage.values()) keys.add("bar." + stage.name().toLowerCase());
         for (Mode mode : Mode.values()) {
             keys.add("modes." + mode.id());
             keys.add("mode.about." + mode.id());

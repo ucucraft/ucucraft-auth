@@ -1,65 +1,55 @@
 package net.ucucraft.auth;
 
-import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.nio.charset.StandardCharsets;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
-import org.bukkit.command.CommandSender;
-import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.plugin.Plugin;
 
 /**
- * Player-facing text from lang/&lt;code&gt;.yml (MiniMessage). Keys missing from the file fall back
- * to the bundled copy, then to English, and are written into the file on load, so a stock file
- * picks up new messages while edited values are kept. Placeholders are given as name, value pairs.
+ * Player-facing text from lang/&lt;code&gt;.yml (MiniMessage). The file is written from the bundled
+ * copy on first use; keys missing from it fall back to the bundled copy, then to English, so an
+ * edited file still picks up new messages. Placeholders are given as name, value pairs.
  */
 public final class Lang {
     private static final MiniMessage MM = MiniMessage.miniMessage();
-    private final Plugin plugin;
-    private YamlConfiguration messages = new YamlConfiguration();
+    private Conf messages = new Conf(Map.of(), Map.of());
+    private Conf english = new Conf(Map.of(), Map.of());
     private String prefix = "";
 
-    public Lang(Plugin plugin) {
-        this.plugin = plugin;
-    }
-
-    public void load(String code) {
-        if (plugin.getResource("lang/" + code + ".yml") == null) code = "en";
-        String resource = "lang/" + code + ".yml";
-        File file = new File(plugin.getDataFolder(), resource);
-        if (!file.exists()) plugin.saveResource(resource, false);
-        messages = YamlConfiguration.loadConfiguration(file);
-        YamlConfiguration bundled = bundled(resource);
-        bundled.setDefaults(bundled("lang/en.yml"));
-        messages.setDefaults(bundled);
-        messages.options().copyDefaults(true);
+    public void load(Host host, String code) {
+        try (InputStream probe = host.resource("lang/" + code + ".yml")) {
+            if (probe == null) code = "en";
+        } catch (IOException e) {
+            code = "en";
+        }
         try {
-            messages.save(file);
-        } catch (IOException e) {
-            plugin.getLogger().warning("Could not update " + file + ": " + e.getMessage());
+            messages = Conf.load(host, "lang/" + code + ".yml");
+            english = new Conf(Conf.read(host.resource("lang/en.yml")), Map.of());
+        } catch (IOException | RuntimeException e) {
+            host.logger().warning("Could not read lang/" + code + ".yml: " + e.getMessage());
         }
-        prefix = messages.getString("prefix", "");
+        prefix = raw("prefix");
+        if (prefix.equals("prefix")) prefix = "";
     }
 
-    private YamlConfiguration bundled(String resource) {
-        var in = plugin.getResource(resource);
-        if (in == null) return new YamlConfiguration();
-        try (Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
-            return YamlConfiguration.loadConfiguration(reader);
-        } catch (IOException e) {
-            return new YamlConfiguration();
-        }
+    /** For tests: the bundled English file only. */
+    static Lang of(Path english) throws IOException {
+        Lang lang = new Lang();
+        lang.messages = new Conf(Conf.read(Files.newInputStream(english)), Map.of());
+        return lang;
     }
 
     /** The raw MiniMessage text of a key, or the key itself when it is missing everywhere. */
     public String raw(String key) {
-        return messages.getString(key, key);
+        String v = messages.string(key, null);
+        if (v == null) v = english.string(key, null);
+        return v == null ? key : v;
     }
 
     /**
@@ -73,7 +63,8 @@ public final class Lang {
     }
 
     public List<String> rawList(String key) {
-        return messages.getStringList(key);
+        List<String> l = messages.strings(key);
+        return l.isEmpty() ? english.strings(key) : l;
     }
 
     /** The message without the prefix, for action bars, titles, menus and list lines. */
@@ -85,13 +76,13 @@ public final class Lang {
         return MM.deserialize(prefix + raw(key), resolvers(placeholders));
     }
 
-    public void send(CommandSender to, String key, String... placeholders) {
-        to.sendMessage(prefixed(key, placeholders));
+    public void send(Sender to, String key, String... placeholders) {
+        to.send(prefixed(key, placeholders));
     }
 
     /** Sends a line without the prefix, for list entries under a prefixed header. */
-    public void line(CommandSender to, String key, String... placeholders) {
-        to.sendMessage(plain(key, placeholders));
+    public void line(Sender to, String key, String... placeholders) {
+        to.send(plain(key, placeholders));
     }
 
     private static TagResolver resolvers(String... pairs) {

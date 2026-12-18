@@ -1,0 +1,1 @@
+{"id":"ucucraft-auth","name":"UcucraftAuth","version":"${version}","description":"Logins in the limbo, resource packs and restart returns for the Sundered Sea.","authors":["Ucucraft"],"dependencies":[],"main":"net.ucucraft.auth.velocity.ProxyAuth"}

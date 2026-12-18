@@ -68,3 +68,18 @@ Password hashing runs off the main thread (PBKDF2, 600,000 iterations).
 
 - [ ] With `language: uk`, read every prompt, error, kick message and bot message for wording and length
 - [ ] Telegram buttons fit on a phone screen
+
+### The Velocity lobby with real players, a real bot and the live packs · #8
+
+**Kind:** Needs testing · **Environment:** Velocity 4.4.1 + PicoLimbo 1.16.1 + the game server on one machine, real 26.4 clients, a test bot
+
+Checked so far on a Mac with one vanilla client, a scratch game server, Items and Weather packs and no Telegram: registering and logging in in the limbo, `/server game` refused before login, both packs loaded in the limbo and kept on the game server with no second reload, the game server's stop sending the player back to the limbo and returning them by themselves a second after it was up, a pack changed during the restart loading in the limbo before the return, and the proxy keeping sessions over its own restart. Still to check:
+
+- [ ] Telegram approval and linking from the limbo, and a linked account rejoining after a proxy restart without logging in
+- [ ] Declining the packs shows how to enable them and disconnects; a failed download says so
+- [ ] Several players at a restart come back a few at a time, in order
+- [ ] A crash (kill the game server's process) sends players to the limbo like a stop does
+- [ ] `/kick` and bans on the game server disconnect instead of sending to the limbo
+- [ ] Simple Voice Chat works behind the proxy (it needs its own proxy setup)
+- [ ] BetterModel's and Countries' packs added to `proxy.packs.list` and their own sending turned off
+- [ ] UcucraftTickets still names linked players with the game server's auth in backend mode

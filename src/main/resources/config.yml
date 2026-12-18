@@ -51,3 +51,44 @@ limbo:
   hide-location: true
   # World whose spawn players wait at. Empty for the main world.
   world: ""
+
+# ---------------------------------------------------------------------
+# Only on the Velocity proxy (the same jar in Velocity's plugins/). Players join the limbo server
+# (PicoLimbo), log in there, load the resource packs and then go on to the game server. When the
+# game server restarts they wait in the limbo and go back by themselves.
+# ---------------------------------------------------------------------
+proxy:
+  # Server names from velocity.toml.
+  limbo: limbo
+  game: game
+  # Kicks from the game server whose text (or translation key: Paper's stop sends
+  # multiplayer.disconnect.server_shutdown) contains one of these send the player back to the limbo
+  # to wait for it, like a crash does. Any other kick (a ban, /kick) disconnects the player.
+  restart-kick-messages: ["server_shutdown", "server closed", "restart"]
+  # Players let into the game server every two seconds, so a restart is not a rush of joins.
+  return-per-tick: 3
+  # Players who may use the admin commands without a permissions plugin on the proxy.
+  admins: []
+  packs:
+    # Kick players who decline or fail a pack. Off: they go on without it.
+    required: true
+    timeout-seconds: 180
+    # Text on the client's download prompt (MiniMessage). Empty for none.
+    prompt: ""
+    # Each pack: fetch is where the proxy reads it to learn its hash (the game server's own pack
+    # host, usually on localhost); url is where players download it, with {sha1} for the hash.
+    # Turn send-on-join off in the plugins that build these packs.
+    list: []
+    #  - name: items
+    #    fetch: "http://127.0.0.1:8101/pack.zip"
+    #    url: "http://play.example.com:8101/{sha1}.zip"
+
+# ---------------------------------------------------------------------
+# Only on a Paper server behind the proxy.
+# ---------------------------------------------------------------------
+backend:
+  # The proxy runs the logins: this side holds nobody and only reads the proxy's accounts for
+  # other plugins (UcucraftTickets).
+  enabled: false
+  # The proxy's account file, relative to this plugin's folder.
+  accounts-file: "accounts.json"

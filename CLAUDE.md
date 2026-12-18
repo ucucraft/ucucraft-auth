@@ -1,9 +1,11 @@
 # UCUCraft Auth agent guide
 
-Paper plugin (Paper 26.4, Java 25): register and log in on joining, with a mandatory Telegram link and three login modes (password, Telegram approval, trusted IPs). No dependencies on other UCUCraft plugins.
+Paper plugin and Velocity plugin in one jar (Paper 26.4, Velocity 4.4.1, Java 25): register and log in on joining, with a mandatory Telegram link and three login modes (password, Telegram approval, trusted IPs). On the proxy it is also the lobby: login in the PicoLimbo limbo, resource packs, and the trip back after a game server restart. No dependencies on other UCUCraft plugins.
 
 - `Gate` decides what a joining player must do and is free of server types; `GateTest` covers every mode, sessions, outages and modes the server took away. Change the rules there first.
-- `AuthPlugin` holds the flow: `Pending` players (stage REGISTER, PASSWORD, APPROVAL, LINK), link codes, approval requests, commands and the Telegram handlers. Every state change happens on the main thread; Telegram callbacks and password hashing hop back with `later()`.
+- `AuthCore` holds the flow, free of Paper and Velocity types: `Pending` players (stage REGISTER, PASSWORD, APPROVAL, LINK), link codes, approval requests, commands and the Telegram handlers. It talks to the platform through `Host`, `Who` and `Sender`. Every state change happens on the host's main thread (Paper's, or the proxy's single `UcucraftAuth-main` thread); Telegram callbacks and password hashing hop back with `later()`.
+- `AuthPlugin` is the Paper host (events, commands, `Limbo`, `Guard`), or with `backend.enabled` only reads the proxy's accounts for `AuthApi`. `velocity/ProxyAuth` is the Velocity host; `velocity/Router` sends players between the limbo and the game server and catches restarts; `velocity/Packs` reads the game server's packs and sends them in the limbo.
+- `Conf` and `Lang` read YAML with SnakeYAML (bundled with both Paper and Velocity), with the jar's copy as defaults.
 - `Limbo` hides inventory and position before login and writes them to `limbo/<uuid>.yml` first. Never overwrite an existing limbo file: it holds the real state.
 - `Guard` blocks everything but the login commands for pending players. `LogFilter` keeps password commands out of the log; a new command that takes a password must be added to its pattern and to `TextTest`.
 - `telegram/` is a minimal Bot API client and long-poll loop. A bot token can be read by one program only, so it must not be shared with UcucraftTickets. `telegram.api-url` points it at a fake API for tests.

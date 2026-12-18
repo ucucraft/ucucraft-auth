@@ -118,7 +118,7 @@ public final class TelegramApi {
             })
             .exceptionally(e -> {
                 Throwable cause = e instanceof CompletionException && e.getCause() != null ? e.getCause() : e;
-                logger.warning("Telegram " + method + " failed: " + cause.getMessage());
+                logger.warning("Telegram " + method + " failed: " + (cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage()));
                 return null;
             });
     }

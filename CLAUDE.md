@@ -8,6 +8,7 @@ Paper plugin (Paper 26.4, Java 25): register and log in on joining, with a manda
 - `Guard` blocks everything but the login commands for pending players. `LogFilter` keeps password commands out of the log; a new command that takes a password must be added to its pattern and to `TextTest`.
 - `telegram/` is a minimal Bot API client and long-poll loop. A bot token can be read by one program only, so it must not be shared with UcucraftTickets. `telegram.api-url` points it at a fake API for tests.
 - YAML 1.1 reads keys like `on`, `off`, `yes` and `no` as booleans, so don't use them as language keys.
+- Automated in-game runs: a mineflayer 26.1 bot can join a 26.4 scratch server through ViaVersion + ViaBackwards 5.13.2, with `telegram.api-url` on a fake Bot API. The bot must not send movement packets (they arrive broken and get it kicked, with or without this plugin), so walking can't be tested that way; teleports and everything else can.
 - Build and test with `sh gradlew build`. Test on a scratch Paper server with its own port, never on the running servers. TEST_PROTOCOL.md lists the in-game checks.
 
 [Plugin conventions](https://github.com/ucucraft/ucucraft-map/blob/main/CONVENTIONS.md) · [Workspace map](https://github.com/ucucraft/ucucraft-map/blob/main/WORKSPACE_MAP.md)

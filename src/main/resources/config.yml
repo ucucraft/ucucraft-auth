@@ -1,0 +1,53 @@
+# UCUCraft Auth. Messages are in lang/<language>.yml.
+language: en
+
+# Shown in Telegram messages: "Login to <server> as Steve from IP ...".
+server-name: "UCUCraft"
+
+telegram:
+  # Token from @BotFather. Give this plugin a bot of its own: Telegram lets only one program read a
+  # bot's messages, so a token shared with UcucraftTickets breaks both. Empty turns Telegram off.
+  bot-token: ""
+  # Every player must link a Telegram account before they can play. Ignored while bot-token is empty.
+  required: true
+  # Most Minecraft accounts one Telegram account may link.
+  max-accounts: 3
+  # After a password login, message the player's Telegram with a "Not me" button that kicks the
+  # player and switches the account to Telegram approval.
+  notify-logins: true
+  # Tell the player's Telegram when someone is kicked for too many wrong passwords.
+  notify-failed-logins: true
+  # While Telegram can't be reached, players whose mode needs it may log in with their password.
+  # When false they are kicked until the bot is back.
+  password-fallback: true
+  # Bot API address, for a local Bot API server or a proxy.
+  api-url: "https://api.telegram.org"
+
+login:
+  # Modes players may choose with /auth mode. Leave one to force it on everybody.
+  #   password: type the password on every join
+  #   telegram: press Approve on the bot's message on every join
+  #   ip:       join straight in from trusted IPs; any other IP is approved in Telegram
+  modes: [password, telegram, ip]
+  # Mode of new accounts. Until Telegram is linked, telegram mode asks for the password.
+  default-mode: telegram
+  # Seconds to log in before being kicked (linking Telegram gets at least 300).
+  timeout-seconds: 180
+  # Wrong passwords before a kick.
+  max-attempts: 5
+  # Rejoining from the same IP within this many minutes of leaving skips the login (password and
+  # telegram modes). 0 asks every time.
+  session-minutes: 10
+
+register:
+  min-password-length: 8
+  # Accounts that may be registered from one IP. 0 for no limit.
+  max-accounts-per-ip: 3
+
+limbo:
+  # Until a player logs in, clear their inventory and keep them at spawn, so someone joining with
+  # another player's name sees neither their items nor where they were. Both come back on login.
+  hide-inventory: true
+  hide-location: true
+  # World whose spawn players wait at. Empty for the main world.
+  world: ""

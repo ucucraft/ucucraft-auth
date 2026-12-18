@@ -1,0 +1,48 @@
+name: UcucraftAuth
+main: net.ucucraft.auth.AuthPlugin
+version: '${version}'
+api-version: '26.4'
+author: Ucucraft
+description: Register, log in and link Telegram on joining; log in by password, Telegram approval or trusted IPs.
+
+commands:
+  auth:
+    description: Logins, Telegram linking, login mode and trusted IPs.
+    usage: /auth <help|login|register|link|forgot|mode|ip|password|logout|info|setmode|unlink|unregister|reload>
+  login:
+    description: Log in with your password (/auth login).
+    usage: /login <password>
+    aliases: [l]
+  register:
+    description: Create your account (/auth register).
+    usage: /register <password> <password>
+    aliases: [reg]
+
+permissions:
+  ucucraft.auth.use:
+    description: Manage your own login after logging in (mode, trusted IPs, password, Telegram link). /login and /register work without it.
+    default: true
+  ucucraft.auth.admin:
+    description: Every /auth admin command.
+    default: op
+    children:
+      ucucraft.auth.admin.info: true
+      ucucraft.auth.admin.setmode: true
+      ucucraft.auth.admin.unlink: true
+      ucucraft.auth.admin.unregister: true
+      ucucraft.auth.admin.reload: true
+  ucucraft.auth.admin.info:
+    description: /auth info, a player's login details and IPs.
+    default: op
+  ucucraft.auth.admin.setmode:
+    description: /auth setmode, change a player's login mode.
+    default: op
+  ucucraft.auth.admin.unlink:
+    description: /auth unlink, remove a player's Telegram link.
+    default: op
+  ucucraft.auth.admin.unregister:
+    description: /auth unregister, delete an account.
+    default: op
+  ucucraft.auth.admin.reload:
+    description: /auth reload.
+    default: op

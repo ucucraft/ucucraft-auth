@@ -1,0 +1,174 @@
+prefix: "<dark_gray>[</dark_gray><#2aabee>Auth</#2aabee><dark_gray>]</dark_gray> "
+no-permission: "<red>You don't have permission to do that."
+players-only: "<red>Run this in game."
+reloaded: "<green>Auth reloaded: <white><accounts></white> accounts, Telegram <white><telegram></white>."
+bot-unknown: "the server's bot"
+
+help:
+  header: "<#2aabee>Login commands"
+  before-login:
+    - "<white>/register <password> <password></white> <gray>· create your account on the first visit"
+    - "<white>/login <password></white> <gray>· log in"
+    - "<white>/auth forgot</white> <gray>· log in with a request to your Telegram instead"
+    - "<white>/auth link</white> <gray>· show your Telegram link code again"
+  lines:
+    - "<white>/auth mode [password|telegram|ip]</white> <gray>· how you log in"
+    - "<white>/auth ip [add|remove <ip>]</white> <gray>· your trusted IPs"
+    - "<white>/auth password <new> <new></white> <gray>· change your password"
+    - "<white>/auth link</white> <gray>· link your Telegram account"
+    - "<white>/auth logout</white> <gray>· leave and end your session"
+  admin:
+    - "<white>/auth info <player></white> <gray>· a player's login details"
+    - "<white>/auth setmode <player> <mode></white> <gray>· change a player's login mode"
+    - "<white>/auth unlink <player></white> <gray>· unlink a player's Telegram"
+    - "<white>/auth unregister <player></white> <gray>· delete an account"
+    - "<white>/auth reload</white> <gray>· reload the configuration and language"
+
+# Mode names, also used in Telegram messages, so plain text.
+modes:
+  password: "password"
+  telegram: "Telegram approval"
+  ip: "IP whitelist"
+
+bar:
+  register: "<gray>Register with <white>/register</white> · <white><seconds></white> s left"
+  password: "<gray>Log in with <white>/login</white> · <white><seconds></white> s left"
+  approval: "<gray>Approve this login in Telegram · <white><seconds></white> s left"
+  link: "<gray>Link your Telegram · <white><seconds></white> s left"
+
+register:
+  prompt: "<gray>Welcome to the Sundered Sea. Create your account with <white>/register <password> <password></white>, at least <white><min></white> characters."
+  usage: "<red>Type the password twice: <white>/register <password> <password></white>"
+  exists: "<yellow>This name is already registered. Log in with <white>/login <password></white>."
+  ip-limit: "<red>Your connection already has <white><max></white> accounts. Ask the staff if you need another."
+
+login:
+  prompt: "<gray>Log in with <white>/login <password></white>."
+  forgot-hint: "<gray>Forgot it? <white>/auth forgot</white> sends a login request to your Telegram."
+  usage: "<red>Usage: <white>/login <password></white>"
+  wrong: "<red>Wrong password. <white><left></white> tries left."
+  already: "<yellow>You're already logged in."
+  not-registered: "<yellow>You don't have an account yet. Create one with <white>/register <password> <password></white>."
+
+approval:
+  prompt: "<gray>Open Telegram and press <white>Approve</white> in the message from <white><bot></white>."
+
+link:
+  prompt: "<gray>Every player links a Telegram account. Send <white><code></white> to <white><bot></white>, or click below."
+  button: "<#2aabee><u>Open Telegram and link</u></#2aabee> <dark_gray>(code <code>)"
+  done: "<green>Telegram account <white><telegram></white> is linked."
+  already: "<yellow>Your account is already linked to <white><telegram></white>. Ask the staff to unlink it first."
+  later: "<yellow>Telegram can't be reached right now, so you're let in. You'll be asked to link it next time."
+  hint: "<gray>Link Telegram with <white>/auth link</white> to approve logins from your phone."
+
+welcome:
+  registered: "<green>Account created. Have a good voyage."
+  linked: "<green>Telegram linked, you're in. You log in by <white><mode></white>; change it with <white>/auth mode</white>."
+  password: "<green>Logged in."
+  telegram: "<green>Approved in Telegram. Welcome back."
+  session: "<green>Welcome back. Your session was still open."
+  ip: "<green>Welcome back. Your IP is on your trusted list."
+
+password:
+  usage: "<red>Usage: <white>/auth password <new> <new></white>"
+  mismatch: "<red>The two passwords don't match."
+  short: "<red>Use at least <white><min></white> characters."
+  long: "<red>Use at most <white>64</white> characters."
+  name: "<red>Don't use your name as the password."
+  changed: "<green>Password changed."
+
+forgot:
+  not-linked: "<red>Your account has no Telegram linked, so only the password works. Ask the staff for help."
+
+telegram:
+  disabled: "<red>Telegram isn't set up on this server."
+  unreachable: "<red>Telegram can't be reached right now. Try again in a minute."
+  state-on: "on"
+  state-off: "off"
+
+mode:
+  current: "<gray>You log in by <white><mode></white>. Choose one with <white>/auth mode <name></white>:"
+  option: "<white><id></white> <gray>· <mode> · <about>"
+  about:
+    password: "type your password on every join"
+    telegram: "press Approve in Telegram on every join"
+    ip: "join straight in from your trusted IPs, approve any other IP in Telegram"
+  unknown: "<red>Choose one of: <white><modes></white>."
+  needs-link: "<red>Link Telegram first with <white>/auth link</white>."
+  set: "<green>You now log in by <white><mode></white>."
+  ip-note: "<gray>Trusted now: <white><ip></white>. Add others with <white>/auth ip add</white> when you play from there."
+
+ip:
+  header: "<gray>Your trusted IPs (you log in by <white><mode></white>):"
+  none: "<gray>You have no trusted IPs. Add this one with <white>/auth ip add</white>."
+  line: "<white><ip></white>"
+  line-here: "<white><ip></white> <gray>· this connection"
+  added: "<green>Trusted <white><ip></white>."
+  already: "<yellow><white><ip></white> is already trusted."
+  removed: "<green>Removed <white><ip></white>."
+  missing: "<yellow><white><ip></white> isn't on your list."
+
+admin:
+  usage: "<red>Usage: <white>/auth <sub> <player></white>"
+  unknown: "<red>No account named <white><name></white>."
+  mode-set: "<green><white><name></white> now logs in by <white><mode></white>."
+  not-linked: "<yellow><white><name></white> has no Telegram linked."
+  unlinked: "<green>Unlinked Telegram from <white><name></white>."
+  unregistered: "<green>Deleted the account <white><name></white>."
+
+info:
+  header: "<#2aabee><name></#2aabee> <dark_gray><uuid>"
+  mode: "<gray>Mode: <white><mode>"
+  telegram: "<gray>Telegram: <white><telegram>"
+  not-linked: "not linked"
+  ips: "<gray>Trusted IPs: <white><ips>"
+  registered: "<gray>Registered: <white><date></white> from <white><ip>"
+  last: "<gray>Last login: <white><date></white> from <white><ip>"
+  state: "<gray>Now: <white><state>"
+  offline: "offline"
+  online: "online, logged in"
+  waiting: "online, not logged in yet"
+
+kick:
+  timeout: "<red>You took too long to log in."
+  attempts: "<red>Too many wrong passwords."
+  denied: "<red>This login was denied in Telegram."
+  secured: "<red>The account owner said this login wasn't theirs."
+  logged-out: "<gray>Logged out. Your session is closed."
+  unregistered: "<yellow>Your account was deleted by the staff."
+  already-online: "<red><name> is already playing."
+  name-case: "<red>This name is registered as <white><name></white>. Join with exactly that name."
+  telegram-down: "<red>Logins need Telegram approval, and Telegram can't be reached right now. Try again in a few minutes."
+  unavailable: "<red>Logins are unavailable right now. Please tell the staff."
+  restart: "<gray>The login system is restarting. Join again in a moment."
+
+# Messages the bot sends in Telegram: plain text, no MiniMessage tags.
+tg:
+  help: "This bot guards your accounts on <server>. To link an account, run /auth link in game and send the code here."
+  no-accounts: "No Minecraft accounts are linked to this Telegram yet."
+  accounts: "Linked accounts:"
+  account-line: "• <name>: logs in by <mode>"
+  code-unknown: "That code is unknown or has expired. Run /auth link in game for a new one."
+  already-linked: "<name> is already linked to this Telegram."
+  linked-elsewhere: "<name> is already linked to another Telegram account."
+  too-many: "This Telegram already has <max> Minecraft accounts linked."
+  linked: "Linked to <name> on <server>. It logs in by <mode>; change that with /auth mode in game."
+  approval: "Login to <server> as <name> from IP <ip>. Is this you?"
+  expired: "This login request has expired."
+  not-yours: "This request is for another account."
+  approved: "Approved: <name> from <ip>."
+  approved-trusted: "Approved, and <ip> is now trusted for <name>."
+  denied: "Denied: <name> from <ip>. They were kicked."
+  login-notice: "<name> logged in to <server> with the password from IP <ip>. Not you? Press the button to kick them and switch to Telegram approval."
+  secured: "Kicked <name> and switched it to Telegram approval. Change the password in game with /auth password."
+  secured-kick-only: "Kicked <name>. Change the password in game with /auth password."
+  failed: "<count> wrong passwords for <name> on <server> from IP <ip>. They were kicked."
+  mode-changed: "<name> now logs in to <server> by <mode>."
+  ip-added: "<ip> is now trusted for <name> on <server>."
+  password-changed: "The password of <name> on <server> was changed."
+  unlinked: "The staff unlinked <name> on <server> from this Telegram."
+  button:
+    approve: "Approve"
+    deny: "Deny"
+    trust-ip: "Approve and trust this IP"
+    not-me: "Not me"

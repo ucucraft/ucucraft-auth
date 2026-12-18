@@ -1,0 +1,174 @@
+prefix: "<dark_gray>[</dark_gray><#2aabee>Вхід</#2aabee><dark_gray>]</dark_gray> "
+no-permission: "<red>У вас немає прав на цю дію."
+players-only: "<red>Виконайте це в грі."
+reloaded: "<green>Вхід перезавантажено: акаунтів <white><accounts></white>, Telegram <white><telegram></white>."
+bot-unknown: "бота сервера"
+
+help:
+  header: "<#2aabee>Команди входу"
+  before-login:
+    - "<white>/register <пароль> <пароль></white> <gray>· створити акаунт під час першого візиту"
+    - "<white>/login <пароль></white> <gray>· увійти"
+    - "<white>/auth forgot</white> <gray>· увійти через запит у ваш Telegram"
+    - "<white>/auth link</white> <gray>· ще раз показати код для Telegram"
+  lines:
+    - "<white>/auth mode [password|telegram|ip]</white> <gray>· як ви входите"
+    - "<white>/auth ip [add|remove <ip>]</white> <gray>· ваші довірені IP"
+    - "<white>/auth password <новий> <новий></white> <gray>· змінити пароль"
+    - "<white>/auth link</white> <gray>· привʼязати Telegram"
+    - "<white>/auth logout</white> <gray>· вийти й закрити сесію"
+  admin:
+    - "<white>/auth info <гравець></white> <gray>· дані входу гравця"
+    - "<white>/auth setmode <гравець> <режим></white> <gray>· змінити режим входу гравця"
+    - "<white>/auth unlink <гравець></white> <gray>· відвʼязати Telegram гравця"
+    - "<white>/auth unregister <гравець></white> <gray>· видалити акаунт"
+    - "<white>/auth reload</white> <gray>· перезавантажити налаштування й мову"
+
+# Назви режимів, також у повідомленнях Telegram, тож простий текст.
+modes:
+  password: "паролем"
+  telegram: "підтвердженням у Telegram"
+  ip: "списком довірених IP"
+
+bar:
+  register: "<gray>Зареєструйтеся: <white>/register</white> · лишилось <white><seconds></white> с"
+  password: "<gray>Увійдіть: <white>/login</white> · лишилось <white><seconds></white> с"
+  approval: "<gray>Підтвердьте вхід у Telegram · лишилось <white><seconds></white> с"
+  link: "<gray>Привʼяжіть Telegram · лишилось <white><seconds></white> с"
+
+register:
+  prompt: "<gray>Вітаємо на Розколотому морі. Створіть акаунт: <white>/register <пароль> <пароль></white>, щонайменше <white><min></white> символів."
+  usage: "<red>Введіть пароль двічі: <white>/register <пароль> <пароль></white>"
+  exists: "<yellow>Це імʼя вже зареєстроване. Увійдіть: <white>/login <пароль></white>."
+  ip-limit: "<red>З вашого підключення вже створено <white><max></white> акаунти. Якщо потрібен ще один, зверніться до адміністрації."
+
+login:
+  prompt: "<gray>Увійдіть: <white>/login <пароль></white>."
+  forgot-hint: "<gray>Забули пароль? <white>/auth forgot</white> надішле запит на вхід у ваш Telegram."
+  usage: "<red>Використання: <white>/login <пароль></white>"
+  wrong: "<red>Неправильний пароль. Лишилось спроб: <white><left></white>."
+  already: "<yellow>Ви вже увійшли."
+  not-registered: "<yellow>У вас ще немає акаунта. Створіть його: <white>/register <пароль> <пароль></white>."
+
+approval:
+  prompt: "<gray>Відкрийте Telegram і натисніть <white>Підтвердити</white> у повідомленні від <white><bot></white>."
+
+link:
+  prompt: "<gray>Кожен гравець привʼязує Telegram. Надішліть <white><code></white> боту <white><bot></white> або натисніть нижче."
+  button: "<#2aabee><u>Відкрити Telegram і привʼязати</u></#2aabee> <dark_gray>(код <code>)"
+  done: "<green>Telegram <white><telegram></white> привʼязано."
+  already: "<yellow>Ваш акаунт уже привʼязаний до <white><telegram></white>. Щоб змінити, попросіть адміністрацію відвʼязати його."
+  later: "<yellow>Telegram зараз недоступний, тож вас пропущено. Привʼязати його попросимо наступного разу."
+  hint: "<gray>Привʼяжіть Telegram командою <white>/auth link</white>, щоб підтверджувати входи з телефона."
+
+welcome:
+  registered: "<green>Акаунт створено. Попутного вітру."
+  linked: "<green>Telegram привʼязано, ви в грі. Ви входите <white><mode></white>; змінити: <white>/auth mode</white>."
+  password: "<green>Ви увійшли."
+  telegram: "<green>Підтверджено в Telegram. З поверненням."
+  session: "<green>З поверненням. Ваша сесія ще відкрита."
+  ip: "<green>З поверненням. Ваш IP у списку довірених."
+
+password:
+  usage: "<red>Використання: <white>/auth password <новий> <новий></white>"
+  mismatch: "<red>Паролі не збігаються."
+  short: "<red>Щонайменше <white><min></white> символів."
+  long: "<red>Щонайбільше <white>64</white> символи."
+  name: "<red>Не використовуйте своє імʼя як пароль."
+  changed: "<green>Пароль змінено."
+
+forgot:
+  not-linked: "<red>До акаунта не привʼязано Telegram, тож працює лише пароль. Зверніться до адміністрації."
+
+telegram:
+  disabled: "<red>Telegram на цьому сервері не налаштовано."
+  unreachable: "<red>Telegram зараз недоступний. Спробуйте за хвилину."
+  state-on: "увімкнено"
+  state-off: "вимкнено"
+
+mode:
+  current: "<gray>Ви входите <white><mode></white>. Оберіть режим: <white>/auth mode <назва></white>:"
+  option: "<white><id></white> <gray>· <mode> · <about>"
+  about:
+    password: "вводите пароль під час кожного входу"
+    telegram: "натискаєте «Підтвердити» в Telegram під час кожного входу"
+    ip: "з довірених IP заходите одразу, інші IP підтверджуєте в Telegram"
+  unknown: "<red>Оберіть один із режимів: <white><modes></white>."
+  needs-link: "<red>Спершу привʼяжіть Telegram: <white>/auth link</white>."
+  set: "<green>Тепер ви входите <white><mode></white>."
+  ip-note: "<gray>Довірений зараз: <white><ip></white>. Додавайте інші командою <white>/auth ip add</white>, коли граєте звідти."
+
+ip:
+  header: "<gray>Ваші довірені IP (ви входите <white><mode></white>):"
+  none: "<gray>У вас немає довірених IP. Додайте цей: <white>/auth ip add</white>."
+  line: "<white><ip></white>"
+  line-here: "<white><ip></white> <gray>· це підключення"
+  added: "<green><white><ip></white> тепер довірений."
+  already: "<yellow><white><ip></white> уже довірений."
+  removed: "<green><white><ip></white> прибрано."
+  missing: "<yellow><white><ip></white> немає у вашому списку."
+
+admin:
+  usage: "<red>Використання: <white>/auth <sub> <гравець></white>"
+  unknown: "<red>Немає акаунта <white><name></white>."
+  mode-set: "<green><white><name></white> тепер входить <white><mode></white>."
+  not-linked: "<yellow>У <white><name></white> не привʼязано Telegram."
+  unlinked: "<green>Telegram відвʼязано від <white><name></white>."
+  unregistered: "<green>Акаунт <white><name></white> видалено."
+
+info:
+  header: "<#2aabee><name></#2aabee> <dark_gray><uuid>"
+  mode: "<gray>Режим: <white><mode>"
+  telegram: "<gray>Telegram: <white><telegram>"
+  not-linked: "не привʼязано"
+  ips: "<gray>Довірені IP: <white><ips>"
+  registered: "<gray>Зареєстровано: <white><date></white> з <white><ip>"
+  last: "<gray>Останній вхід: <white><date></white> з <white><ip>"
+  state: "<gray>Зараз: <white><state>"
+  offline: "не в мережі"
+  online: "у грі, увійшов"
+  waiting: "у грі, ще не увійшов"
+
+kick:
+  timeout: "<red>Ви занадто довго входили."
+  attempts: "<red>Забагато неправильних паролів."
+  denied: "<red>Цей вхід відхилено в Telegram."
+  secured: "<red>Власник акаунта повідомив, що це був не він."
+  logged-out: "<gray>Ви вийшли. Сесію закрито."
+  unregistered: "<yellow>Адміністрація видалила ваш акаунт."
+  already-online: "<red><name> вже грає."
+  name-case: "<red>Це імʼя зареєстроване як <white><name></white>. Заходьте саме з таким імʼям."
+  telegram-down: "<red>Вхід потребує підтвердження в Telegram, а Telegram зараз недоступний. Спробуйте за кілька хвилин."
+  unavailable: "<red>Вхід зараз недоступний. Повідомте адміністрацію."
+  restart: "<gray>Система входу перезапускається. Зайдіть знову за мить."
+
+# Повідомлення бота в Telegram: простий текст, без тегів MiniMessage.
+tg:
+  help: "Цей бот охороняє ваші акаунти на <server>. Щоб привʼязати акаунт, виконайте /auth link у грі й надішліть код сюди."
+  no-accounts: "До цього Telegram ще не привʼязано жодного акаунта Minecraft."
+  accounts: "Привʼязані акаунти:"
+  account-line: "• <name>: входить <mode>"
+  code-unknown: "Цей код невідомий або застарів. Виконайте /auth link у грі, щоб отримати новий."
+  already-linked: "<name> уже привʼязаний до цього Telegram."
+  linked-elsewhere: "<name> уже привʼязаний до іншого акаунта Telegram."
+  too-many: "До цього Telegram уже привʼязано <max> акаунти Minecraft."
+  linked: "Привʼязано до <name> на <server>. Акаунт входить <mode>; змінити можна командою /auth mode у грі."
+  approval: "Вхід на <server> як <name> з IP <ip>. Це ви?"
+  expired: "Цей запит на вхід застарів."
+  not-yours: "Цей запит стосується іншого акаунта."
+  approved: "Підтверджено: <name> з <ip>."
+  approved-trusted: "Підтверджено, і <ip> тепер довірений для <name>."
+  denied: "Відхилено: <name> з <ip>. Гравця вигнано."
+  login-notice: "<name> увійшов на <server> паролем з IP <ip>. Це не ви? Натисніть кнопку, щоб вигнати гравця й увімкнути підтвердження в Telegram."
+  secured: "<name> вигнано, акаунт тепер входить підтвердженням у Telegram. Змініть пароль у грі: /auth password."
+  secured-kick-only: "<name> вигнано. Змініть пароль у грі: /auth password."
+  failed: "<count> неправильних паролів для <name> на <server> з IP <ip>. Гравця вигнано."
+  mode-changed: "<name> тепер входить на <server> <mode>."
+  ip-added: "<ip> тепер довірений для <name> на <server>."
+  password-changed: "Пароль <name> на <server> змінено."
+  unlinked: "Адміністрація відвʼязала <name> на <server> від цього Telegram."
+  button:
+    approve: "Підтвердити"
+    deny: "Відхилити"
+    trust-ip: "Підтвердити й довіряти цьому IP"
+    not-me: "Це не я"

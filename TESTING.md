@@ -83,3 +83,4 @@ Checked so far on a Mac with one vanilla client, a scratch game server, Items an
 - [ ] Simple Voice Chat works behind the proxy (it needs its own proxy setup)
 - [ ] BetterModel's and Countries' packs added to `proxy.packs.list` and their own sending turned off
 - [ ] UcucraftTickets still names linked players with the game server's auth in backend mode
+- [ ] Paper on its own (no proxy) still registers, logs in, hides the inventory and gives it back: since the login code moved into AuthCore only the unit tests have run there

@@ -108,6 +108,8 @@ public final class AuthPlugin extends JavaPlugin implements Listener, TelegramBo
         }
         limbo = new Limbo(this);
         reload();
+        getServer().getServicesManager().register(net.ucucraft.auth.api.AuthApi.class, new Api(accounts),
+            this, org.bukkit.plugin.ServicePriority.Normal);
         if (!LogFilter.install()) getLogger().warning("Could not filter the console log: /login and /register lines will show passwords.");
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(new Guard(this), this);

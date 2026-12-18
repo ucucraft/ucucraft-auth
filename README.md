@@ -74,6 +74,14 @@ Logging in, registering, `/auth forgot` and `/auth link` need no permission, so 
 - The `tg.*` keys and `modes.*` are what the bot sends in Telegram: plain text, no MiniMessage.
 - Exception to the conventions: `/login` and `/register` are second root commands for the most frequent player action, as `/auth login` and `/auth register` are.
 
+## API
+
+Other plugins can read the Telegram links through the Bukkit services manager: `Bukkit.getServicesManager().load(net.ucucraft.auth.api.AuthApi.class)`.
+- `accountsOf(telegramUserId)` returns the linked Minecraft accounts.
+- `telegramOf(uuid)` returns a player's Telegram user id.
+
+Both are read-only and safe from any thread. A Telegram user id is the same for every bot, which is how UcucraftTickets' bot recognises linked players.
+
 ## Files
 
 - `accounts.json`: every account (name, password hash, mode, Telegram chat id, trusted IPs, registration and last login). If it can't be read, every join is refused and the file is never overwritten until it is fixed.

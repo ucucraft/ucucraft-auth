@@ -11,6 +11,13 @@ A mineflayer 26.1 bot joining a Paper 26.4 server through ViaVersion and ViaBack
 - Reproduce: scratch server with only ViaVersion and ViaBackwards, join with mineflayer `version: '26.1'`, let physics run.
 - Fix by finding a client library that speaks 26.4, or a Via setting that converts the 26.1 movement packet correctly.
 
+### A hung game server disconnects players instead of sending them to the lobby · #9
+
+Seen on 2026-12-19 with the Velocity proxy and the built-in lobby: the game server's main thread hung (a Countries self-test loop, since fixed) and Velocity dropped both players with "Your connection to game encountered a problem" (`read timed out`) instead of moving them to the lobby. A normal stop sends them to the lobby and back as designed. A crash or watchdog kill probably behaves like the hang.
+
+- Look at whether Velocity fires `KickedFromServerEvent` for a read timeout. If it does, Router should treat it like a restart and send the player to the lobby; if not, catch the disconnect another way.
+- Test by freezing the game server (for example `kill -STOP` on its Java process) with two players on.
+
 ## To test
 
 ### Full login flow with a real 26.4 client and a real Telegram bot · #2

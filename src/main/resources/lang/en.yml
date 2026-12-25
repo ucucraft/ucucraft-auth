@@ -175,6 +175,7 @@ tg:
 
 # On the Velocity proxy: the limbo, resource packs and restarts.
 proxy:
+  compass: "<gray>Look around, try the parkour, and <white>right-click the compass</white> when you want to play."
   restarting: "<yellow>The server is restarting. You'll go back in by yourself as soon as it's up."
   starting: "<yellow>The server isn't up yet. You'll go in by yourself as soon as it is."
   lost: "<gray>You lost the connection to the server."
@@ -223,3 +224,26 @@ lobby:
   closed: "<gray>The world is closed again: players who log in now wait in the lobby. Those already in stay."
   status-waiting: "<gray>Not open yet. <white><parties></white> parties with <white><members></white> players. Holding players in the lobby: <white><wait></white>."
   status-open: "<gray>Open. <white><parties></white> parties with <white><members></white> players started together."
+
+# The lobby's End hub: floating signs, items and parkour messages.
+hub:
+  title: "<gradient:#c77dff:#7b2ff7><b>UCUCraft</b></gradient>"
+  subtitle: "<gray>The Sundered Sea · use the <white>compass</white> to set sail"
+  spear: "<#c77dff>Lunge Spear"
+  spear-lore: "<gray>Stab to dash forward"
+  wind: "<#9be8ff>Wind Charges"
+  wind-lore: "<gray>Never run out. Throw one at your feet to fly"
+  compass: "<#2aabee>Set sail"
+  compass-lore: "<gray>Right-click to go to the Sundered Sea"
+  classic-sign: "<#c77dff><b>Parkour</b>\n<gray>Jumps only"
+  wind-sign: "<#9be8ff><b>Wind Run</b>\n<gray>Spear and wind charges"
+  finish-sign: "<green><b>Finish"
+  classic-start: "<gray>Parkour: the clock starts when you leave this platform. The spear and wind charges end the run."
+  wind-start: "<gray>Wind Run: lunge over the wide gaps, wind charge up the high ledges. The clock starts when you leave this platform."
+  checkpoint: "<gray>Checkpoint <white><n></white> of <white><of></white>"
+  finish: "<gray>Finished in <white><time></white>. Your best is <white><best></white>."
+  finish-best: "<gray>Finished in <white><time></white>, your best yet."
+  classic-record: "<white><player></white> <gray>holds the parkour record: <white><time></white>"
+  wind-record: "<white><player></white> <gray>holds the Wind Run record: <white><time></white>"
+  run-left: "<gray>Run over: you're back on the plaza."
+  run-toys: "<gray>Run over: the parkour is for jumps only. The Wind Run on the other side allows everything."

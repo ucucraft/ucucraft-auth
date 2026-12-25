@@ -32,9 +32,13 @@ dependencies {
     testImplementation("org.yaml:snakeyaml:2.4")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // Only for HubPlan, which has no Minestom types.
+    testImplementation(sourceSets["lobby"].output)
     // The lobby speaks exactly one Minecraft version, which must be the game server's.
     // Build for another with -PminestomVersion=2026.12.14a-26.4 (versions: net.minestom:minestom on Maven Central).
     "lobbyImplementation"("net.minestom:minestom:" + (findProperty("minestomVersion") ?: "2026.12.17a-26.4.1"))
+    // The hub's messages come from the language files as MiniMessage; the version is Minestom's Adventure.
+    "lobbyImplementation"("net.kyori:adventure-text-minimessage:5.2.0")
     // Minestom logs through SLF4J; this sends it to java.util.logging, which ends in Velocity's log.
     "lobbyRuntimeOnly"("org.slf4j:slf4j-jdk14:2.0.20")
 }

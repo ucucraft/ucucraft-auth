@@ -35,8 +35,34 @@ import net.ucucraft.auth.Conf;
 final class Packs {
     record Source(String name, UUID id, String fetch, String url) {}
 
+    /** Milliseconds after arriving in the limbo before the prompt: the client's loading screen closes it. */
+    private static final long SETTLE = 3000;
+    /** Milliseconds without any answer before the prompt is sent again. */
+    private static final long RESEND = 15000;
+
     /** A player loading packs: the ones still to load, and what to do once they have. */
-    private record Offer(Set<UUID> left, Runnable then, long deadline) {}
+    private static final class Offer {
+        final Set<UUID> left;
+        final List<ResourcePackInfo> packs;
+        final Runnable then;
+        long sent, deadline;
+        /** The client answered something, so the prompt was seen. */
+        boolean answered;
+
+        Offer(Set<UUID> left, List<ResourcePackInfo> packs, Runnable then) {
+            this.left = left;
+            this.packs = packs;
+            this.then = then;
+        }
+
+        Set<UUID> left() {
+            return left;
+        }
+
+        Runnable then() {
+            return then;
+        }
+    }
 
     private final ProxyAuth plugin;
     private final AuthCore core;
@@ -45,6 +71,8 @@ final class Packs {
     /** The packs as last read: source name to hash. */
     private final Map<String, String> hashes = new LinkedHashMap<>();
     private final Map<UUID, Offer> offers = new HashMap<>();
+    /** When each player last arrived in the limbo. */
+    private final Map<UUID, Long> arrived = new HashMap<>();
     /** What each player has loaded: pack id to hash. */
     private final Map<UUID, Map<UUID, String>> applied = new HashMap<>();
     private boolean required = true;
@@ -128,27 +156,49 @@ final class Packs {
         }
         Set<UUID> left = new HashSet<>();
         for (var i : need) left.add(i.id());
-        offers.put(id, new Offer(left, then, System.currentTimeMillis() + timeoutSeconds * 1000L));
+        Offer o = new Offer(left, need, then);
+        o.deadline = System.currentTimeMillis() + timeoutSeconds * 1000L;
+        offers.put(id, o);
         p.sendActionBar(core.lang().plain("proxy.bar-packs"));
-        p.sendResourcePacks(ResourcePackRequest.resourcePackRequest().packs(need).required(required).prompt(prompt).replace(false).build());
+        prompt(p, o);
+    }
+
+    /**
+     * Sends the prompt once the player's client has finished loading the limbo, and again while it
+     * gives no answer: the loading screen closes a prompt that arrives too early, and the client
+     * never says so. A prompt still on the screen is updated, not doubled.
+     */
+    private void prompt(Player p, Offer o) {
+        long now = System.currentTimeMillis();
+        if (o.answered || now - arrived.getOrDefault(p.getUniqueId(), now) < SETTLE || now - o.sent < RESEND) return;
+        // Velocity holds back a pack it still awaits an answer for, so forget the lost prompt first.
+        if (o.sent != 0) o.packs.forEach(i -> p.removeResourcePacks(i.id()));
+        o.sent = now;
+        p.sendResourcePacks(ResourcePackRequest.resourcePackRequest().packs(o.packs).required(required).prompt(prompt).replace(false).build());
+    }
+
+    void arrived(UUID player) {
+        arrived.put(player, System.currentTimeMillis());
     }
 
     void status(UUID player, UUID pack, Status status) {
         Offer o = offers.get(player);
         if (o == null || !o.left().contains(pack)) return;
+        o.answered = true;
         switch (status) {
             case SUCCESSFUL -> {
                 String hash = current().stream().filter(i -> i.id().equals(pack)).map(ResourcePackInfo::hash).findFirst().orElse("");
                 applied.computeIfAbsent(player, k -> new HashMap<>()).put(pack, hash);
                 done(player, o, pack);
             }
-            case DECLINED, FAILED_DOWNLOAD, INVALID_URL, FAILED_RELOAD, DISCARDED -> {
+            case DECLINED, FAILED_DOWNLOAD, INVALID_URL, FAILED_RELOAD -> {
                 if (required) {
                     offers.remove(player);
                     String key = status == Status.DECLINED ? "proxy.packs-declined" : "proxy.packs-failed";
                     plugin.proxy().getPlayer(player).ifPresent(p -> p.disconnect(core.lang().plain(key)));
                 } else done(player, o, pack);
             }
+            // DISCARDED too: a prompt sent twice and accepted replaces its own first copy.
             default -> {}
         }
     }
@@ -160,11 +210,14 @@ final class Packs {
         o.then().run();
     }
 
-    /** Players who take too long are sent away; called from the router's tick. */
+    /** Sends the prompts that are due, and players who take too long away; called from the router's tick. */
     void tick() {
         long now = System.currentTimeMillis();
         for (var e : new ArrayList<>(offers.entrySet())) {
-            if (e.getValue().deadline() > now) continue;
+            if (e.getValue().deadline > now) {
+                plugin.proxy().getPlayer(e.getKey()).ifPresent(p -> prompt(p, e.getValue()));
+                continue;
+            }
             offers.remove(e.getKey());
             plugin.proxy().getPlayer(e.getKey()).ifPresent(p -> {
                 if (required) p.disconnect(core.lang().plain("proxy.packs-timeout"));
@@ -186,6 +239,7 @@ final class Packs {
     void quit(UUID player) {
         offers.remove(player);
         applied.remove(player);
+        arrived.remove(player);
     }
 
     static String sha1(byte[] data) {

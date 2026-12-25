@@ -1,0 +1,79 @@
+package net.ucucraft.auth.lobbyserver;
+
+import net.kyori.adventure.sound.Sound;
+import net.minestom.server.coordinate.Pos;
+import net.minestom.server.coordinate.Vec;
+import net.minestom.server.entity.Entity;
+import net.minestom.server.entity.EntityType;
+import net.minestom.server.entity.Player;
+import net.minestom.server.instance.Instance;
+import net.minestom.server.network.packet.server.play.ParticlePacket;
+import net.minestom.server.particle.Particle;
+import net.minestom.server.sound.SoundEvent;
+
+/** A thrown wind charge with vanilla's numbers: straight at 1.5 blocks a tick, then a burst that only pushes. */
+final class WindCharge extends Entity {
+
+    private static final double SPEED = 1.5, REACH = 2.4, STRENGTH = 1.22, STEP = 0.1;
+    private static final int LIFE = 100;
+
+    private final Player thrower;
+    private final Motion motion;
+    private final Vec direction;
+    private int age;
+
+    WindCharge(Player thrower, Motion motion) {
+        super(EntityType.WIND_CHARGE);
+        this.thrower = thrower;
+        this.motion = motion;
+        this.direction = thrower.getPosition().direction();
+        hasPhysics = false;
+        setNoGravity(true);
+    }
+
+    @Override
+    public void update(long time) {
+        Instance world = getInstance();
+        if (world == null || isRemoved()) return;
+        if (++age > LIFE) {
+            remove();
+            return;
+        }
+        Pos at = getPosition();
+        for (double moved = 0; moved < SPEED; moved += STEP) {
+            Pos next = at.add(direction.mul(STEP));
+            if (!world.isChunkLoaded(next)) {
+                remove();
+                return;
+            }
+            if (world.getBlock(next).solid() || touches(world, next)) {
+                burst(world, at);
+                return;
+            }
+            at = next;
+        }
+        refreshPosition(at, false, true);
+    }
+
+    private boolean touches(Instance world, Pos at) {
+        for (Player p : world.getPlayers()) {
+            if (p == thrower) continue;
+            Pos o = p.getPosition();
+            if (Math.abs(at.x() - o.x()) < 0.5 && Math.abs(at.z() - o.z()) < 0.5 && at.y() > o.y() - 0.2 && at.y() < o.y() + 2) return true;
+        }
+        return false;
+    }
+
+    private void burst(Instance world, Pos at) {
+        for (Player p : world.getPlayers()) {
+            double distance = p.getPosition().distance(at) / REACH;
+            if (distance > 1) continue;
+            Vec away = p.getPosition().add(0, p.getEyeHeight(), 0).sub(at).asVec();
+            if (away.isZero()) continue;
+            motion.push(p, away.normalize().mul((1 - distance) * STRENGTH));
+        }
+        world.sendGroupedPacket(new ParticlePacket(Particle.GUST_EMITTER_SMALL, at, Vec.ZERO, 0, 1));
+        world.playSound(Sound.sound(SoundEvent.ENTITY_WIND_CHARGE_WIND_BURST, Sound.Source.PLAYER, 1f, 1f), at);
+        remove();
+    }
+}

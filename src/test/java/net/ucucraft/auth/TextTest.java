@@ -34,6 +34,7 @@ class TextTest {
             while (m.find()) keys.add(m.group(1));
         }
         keys.removeIf(k -> k.startsWith("ucucraft.") || k.startsWith("proxy.packs.") && !k.startsWith("proxy.packs-") || k.startsWith("welcome.") && k.endsWith("."));
+        for (String text : net.ucucraft.auth.velocity.LobbyHost.TEXTS) keys.add("hub." + text);
         keys.add("proxy.packs-declined");
         keys.add("proxy.packs-failed");
         for (String how : new String[] {"registered", "linked", "password", "telegram", "session", "ip"}) keys.add("welcome." + how);

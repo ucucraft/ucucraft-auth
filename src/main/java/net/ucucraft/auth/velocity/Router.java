@@ -38,6 +38,8 @@ final class Router {
     private String limboName = "limbo", gameName = "game";
     private List<String> restartReasons = List.of();
     private int perTick = 3;
+    /** Players stay in the lobby until they use its compass. */
+    private boolean compass;
     private boolean gameUp, pinging, refreshing;
     /** The game server was down since the packs were last read, so they may have changed. */
     private boolean packsStale = true;
@@ -53,6 +55,7 @@ final class Router {
         limboName = c.string("proxy.limbo", "limbo");
         gameName = c.string("proxy.game", "game");
         restartReasons = c.strings("proxy.restart-kick-messages").stream().map(s -> s.toLowerCase(Locale.ROOT)).toList();
+        compass = c.bool("proxy.lobby.enabled", false) && c.bool("proxy.lobby.compass", true);
         perTick = Math.max(1, c.integer("proxy.return-per-tick", 3));
         if (limbo().isEmpty()) plugin.logger().warning("No server named '" + limboName + "' in velocity.toml (proxy.limbo).");
         if (game().isEmpty()) plugin.logger().warning("No server named '" + gameName + "' in velocity.toml (proxy.game).");
@@ -71,9 +74,31 @@ final class Router {
         return !target.getServerInfo().getName().equals(gameName) || admitted.contains(player);
     }
 
-    /** The player has logged in: packs first, then the queue. */
+    /** The player has logged in: on to the game, or with the compass on, free to stay in the lobby until they use it. */
     void loggedIn(UUID player) {
-        plugin.proxy().getPlayer(player).ifPresent(p -> packs.offer(p, () -> enqueue(player)));
+        Optional<Player> found = plugin.proxy().getPlayer(player);
+        // Before the world opens everyone queues, so /lobby launch still sends them all.
+        if (compass && found.isPresent() && parties.open(found.get())) {
+            found.get().sendMessage(core.lang().prefixed("proxy.compass"));
+            return;
+        }
+        play(player);
+    }
+
+    /** Into the queue, which loads the packs before letting anyone through. */
+    void play(UUID player) {
+        if (queue.contains(player) || connecting.contains(player) || packs.loading(player)) return;
+        Optional<Player> found = plugin.proxy().getPlayer(player);
+        if (found.isEmpty()) return;
+        if (parties.open(found.get())) {
+            // The game server may have restarted with other packs while nobody was here to notice,
+            // so read them again before offering any (see tick).
+            packsStale = true;
+            enqueue(player);
+        } else {
+            // A long wait until the launch: load the packs now.
+            packs.offer(found.get(), () -> enqueue(player));
+        }
     }
 
     private void enqueue(UUID player) {
@@ -156,9 +181,22 @@ final class Router {
                 queue.remove(id);
                 return;
             }
-            // Still in the limbo: try again on a later tick.
             admitted.remove(id);
+            // connect() fires no KickedFromServerEvent, so a refusal is only in the result.
+            Component reason = result == null ? null : result.getReasonComponent().orElse(null);
+            if (reason != null && !restart(reason)) {
+                // Refused for good (whitelist, ban, full): say why instead of trying again every two seconds.
+                queue.remove(id);
+                p.disconnect(reason);
+            }
+            // Otherwise still in the limbo: try again on a later tick.
         }));
+    }
+
+    /** Whether a kick reason means the game server is stopping, starting or gone, not refusing this player. */
+    private boolean restart(Component reason) {
+        String text = PlainTextComponentSerializer.plainText().serialize(reason).toLowerCase(Locale.ROOT);
+        return restartReasons.stream().anyMatch(text::contains);
     }
 
     /** The game server let a player go: back to the limbo for a restart or crash, out for anything else. */
@@ -168,8 +206,7 @@ final class Router {
         UUID id = p.getUniqueId();
         Optional<RegisteredServer> limbo = limbo();
         Optional<Component> reason = e.getServerKickReason();
-        String text = reason.map(r -> PlainTextComponentSerializer.plainText().serialize(r).toLowerCase(Locale.ROOT)).orElse("");
-        boolean restart = reason.isEmpty() || restartReasons.stream().anyMatch(text::contains);
+        boolean restart = reason.isEmpty() || restart(reason.get());
         if (e.kickedDuringServerConnect()) {
             if (restart) {
                 // The game server is not taking players yet; the player stays in the limbo and in the queue.

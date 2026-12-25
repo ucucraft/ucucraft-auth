@@ -64,7 +64,7 @@ proxy:
   # Kicks from the game server whose text (or translation key: Paper's stop sends
   # multiplayer.disconnect.server_shutdown) contains one of these send the player back to the limbo
   # to wait for it, like a crash does. Any other kick (a ban, /kick) disconnects the player.
-  restart-kick-messages: ["server_shutdown", "server closed", "restart"]
+  restart-kick-messages: ["server_shutdown", "server closed", "restart", "internal server connection error", "internal-server-connection-error", "connection-error"]
   # Players let into the game server every two seconds, so a restart is not a rush of joins.
   return-per-tick: 3
   # Players who may use the admin commands without a permissions plugin on the proxy.
@@ -79,19 +79,22 @@ proxy:
     # Velocity's forwarding secret, read from VELOCITY_FORWARDING_SECRET or this file (relative to
     # the proxy's folder).
     secret-file: "forwarding.secret"
-    # A vanilla world folder (with region/) in this plugin's folder to use as the lobby. Missing: a
-    # small island in the sea at 0 0.
+    # Players stay in the lobby after logging in until they use the compass in their hotbar. Off:
+    # they go on to the game by themselves. After a game server restart they always return by themselves.
+    compass: true
+    # A vanilla world folder (with region/) in this plugin's folder to use as the lobby. Missing: the
+    # End hub around 0 0, with two parkour courses.
     world: "lobby-world"
     spawn-x: 0.5
     spawn-y: 65
-    spawn-z: 0.5
-    spawn-yaw: 0
+    spawn-z: 9.5
+    spawn-yaw: 180
     # Players land at random within this many blocks of the spawn, so they don't stand inside each
-    # other. Leave it out for the built-in island (6) or a custom world (0).
-    # spawn-spread: 6
-    # Players who fall below this go back to the spawn.
+    # other. Leave it out for the built-in hub (2.5) or a custom world (0).
+    # spawn-spread: 2.5
+    # Players who fall below this go back to the spawn, or to their last parkour checkpoint.
     floor: 54
-    # Fixed time of day (6000 is noon).
+    # Fixed time of day in a custom world (6000 is noon).
     time: 6000
   # The opening of a new world: with wait on, players who logged in stay in the lobby forming
   # parties (/party) until an admin runs /lobby launch. Admins (ucucraft.auth.admin.launch) go in

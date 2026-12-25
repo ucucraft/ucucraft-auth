@@ -3,20 +3,27 @@ package net.ucucraft.auth.lobbyserver;
 import net.minestom.server.Auth;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.coordinate.Pos;
+import net.minestom.server.coordinate.Vec;
 import net.minestom.server.entity.GameMode;
+import net.minestom.server.entity.Player;
 import net.minestom.server.event.GlobalEventHandler;
 import net.minestom.server.event.player.AsyncPlayerConfigurationEvent;
+import net.minestom.server.event.player.PlayerDisconnectEvent;
 import net.minestom.server.event.player.PlayerMoveEvent;
 import net.minestom.server.event.player.PlayerSpawnEvent;
 import net.minestom.server.instance.Clock;
 import net.minestom.server.instance.InstanceContainer;
 import net.minestom.server.instance.LightingChunk;
 import net.minestom.server.instance.anvil.AnvilLoader;
+import net.minestom.server.timer.TaskSchedule;
+import net.minestom.server.world.DimensionType;
 import net.minestom.server.world.clock.WorldClock;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 /**
@@ -34,8 +41,9 @@ public final class LobbyServer {
 
     /**
      * Starts the lobby. Settings: host, port, secret (Velocity's forwarding secret), world (a folder
-     * with region/ to load instead of the built-in island), spawn-x, spawn-y, spawn-z, spawn-yaw,
-     * spawn-spread (players land at random within this many blocks of the spawn), floor (players below it go back to spawn), time (fixed time of day), brand.
+     * with region/ to load instead of the built-in End hub), spawn-x, spawn-y, spawn-z, spawn-yaw,
+     * spawn-spread (players land at random within this many blocks of the spawn), floor (players below it go back to spawn), time (fixed time of day, custom worlds only), brand,
+     * texts (the hub.* messages by key) and play (a Consumer of the UUID of a player who used the compass).
      * Returns what stops it.
      */
     @SuppressWarnings("removal") // AnvilLoader(Path): its replacement needs the dimension key, the overworld here.
@@ -43,48 +51,81 @@ public final class LobbyServer {
         MinecraftServer server = MinecraftServer.init(new Auth.Velocity(str(settings, "secret", "")));
         MinecraftServer.setBrandName(str(settings, "brand", "UCUCraft"));
 
-        InstanceContainer world = MinecraftServer.getInstanceManager().createInstanceContainer();
-        world.setChunkSupplier(LightingChunk::new);
         Path folder = Path.of(str(settings, "world", "lobby-world"));
-        if (Files.isDirectory(folder.resolve("region"))) {
+        boolean custom = Files.isDirectory(folder.resolve("region"));
+        InstanceContainer world = MinecraftServer.getInstanceManager()
+                .createInstanceContainer(custom ? DimensionType.OVERWORLD : DimensionType.THE_END);
+        world.setChunkSupplier(LightingChunk::new);
+        HubPlan plan = new HubPlan();
+        Hub hub = new Hub(plan);
+        Texts texts = new Texts(settings.get("texts") instanceof Map<?, ?> m ? m : Map.of());
+        if (custom) {
             world.setChunkLoader(new AnvilLoader(folder));
             LOG.info("The lobby loads its world from " + folder + ".");
+            fixTime(world, (long) num(settings, "time", 6000));
         } else {
-            world.setGenerator(new Island());
-        }
-        try {
-            Clock clock = world.clock(WorldClock.OVERWORLD);
-            if (clock != null) {
-                clock.time((long) num(settings, "time", 6000));
-                clock.pause();
-            }
-        } catch (RuntimeException e) {
-            LOG.warning("The lobby's time of day could not be fixed: " + e);
+            world.setGenerator(hub);
         }
 
-        Pos spawn = new Pos(num(settings, "spawn-x", 0.5), num(settings, "spawn-y", Island.TOP + 1),
-                num(settings, "spawn-z", 0.5), (float) num(settings, "spawn-yaw", 0), 0);
-        double floor = num(settings, "floor", Island.WATER - 8);
+        Pos spawn = new Pos(num(settings, "spawn-x", 0.5), num(settings, "spawn-y", HubPlan.TOP + 1),
+                num(settings, "spawn-z", 9.5), (float) num(settings, "spawn-yaw", 180), 0);
+        double floor = num(settings, "floor", HubPlan.TOP - 10);
         // Players land a few blocks apart instead of inside each other. A custom world sets its own spread.
-        boolean custom = Files.isDirectory(folder.resolve("region"));
-        double spread = num(settings, "spawn-spread", custom ? 0 : 6);
+        double spread = num(settings, "spawn-spread", custom ? 0 : 2.5);
+
+        @SuppressWarnings("unchecked")
+        Consumer<UUID> play = settings.get("play") instanceof Consumer<?> c ? (Consumer<UUID>) c : id -> {};
+        Motion motion = new Motion();
+        Parkour parkour = new Parkour(plan, texts);
+        Toys toys = new Toys(texts, motion, parkour, play);
 
         GlobalEventHandler events = MinecraftServer.getGlobalEventHandler();
         events.addListener(AsyncPlayerConfigurationEvent.class, e -> {
             e.setSpawningInstance(world);
             double a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * spread;
-            e.getPlayer().setRespawnPoint(spawn.add(Math.cos(a) * r, 0, Math.sin(a) * r).withYaw((float) (Math.random() * 360 - 180)));
+            e.getPlayer().setRespawnPoint(spawn.add(Math.cos(a) * r, 0, Math.sin(a) * r));
         });
-        events.addListener(PlayerSpawnEvent.class, e -> e.getPlayer().setGameMode(GameMode.ADVENTURE));
+        events.addListener(PlayerSpawnEvent.class, e -> {
+            e.getPlayer().setGameMode(GameMode.ADVENTURE);
+            toys.give(e.getPlayer());
+        });
         events.addListener(PlayerMoveEvent.class, e -> {
-            if (e.getNewPosition().y() < floor) e.getPlayer().teleport(spawn);
+            Player p = e.getPlayer();
+            Pos to = e.getNewPosition();
+            if (to.y() < floor) {
+                Pos back = custom ? null : parkour.back(p);
+                motion.forget(p);
+                p.setVelocity(Vec.ZERO);
+                p.teleport(back == null ? spawn : back);
+                return;
+            }
+            motion.moved(p, to, e.isOnGround());
+            if (!custom) parkour.moved(p, to, e.isOnGround());
         });
+        events.addListener(PlayerDisconnectEvent.class, e -> parkour.stop(e.getPlayer()));
+        toys.listen(events);
 
         int sx = (int) Math.floor(spawn.x()) >> 4, sz = (int) Math.floor(spawn.z()) >> 4;
-        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) world.loadChunk(sx + x, sz + z);
+        for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) world.loadChunk(sx + x, sz + z).join();
+        if (!custom) {
+            hub.decorate(world, texts);
+            MinecraftServer.getSchedulerManager().buildTask(() -> parkour.tick(world)).repeat(TaskSchedule.tick(10)).schedule();
+        }
 
         server.start(str(settings, "host", "127.0.0.1"), (int) num(settings, "port", 30066));
         return MinecraftServer::stopCleanly;
+    }
+
+    private static void fixTime(InstanceContainer world, long time) {
+        try {
+            Clock clock = world.clock(WorldClock.OVERWORLD);
+            if (clock != null) {
+                clock.time(time);
+                clock.pause();
+            }
+        } catch (RuntimeException e) {
+            LOG.warning("The lobby's time of day could not be fixed: " + e);
+        }
     }
 
     private static String str(Map<String, Object> s, String key, String fallback) {

@@ -14,6 +14,7 @@ import com.velocitypowered.api.event.player.PlayerChatEvent;
 import com.velocitypowered.api.event.player.KickedFromServerEvent;
 import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
 import com.velocitypowered.api.event.player.PlayerResourcePackStatusEvent;
+import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
@@ -36,6 +37,7 @@ import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import net.ucucraft.auth.AuthCore;
 import net.ucucraft.auth.Host;
+import net.ucucraft.auth.Lang;
 import net.ucucraft.auth.Sender;
 import net.ucucraft.auth.Who;
 
@@ -157,6 +159,13 @@ public final class ProxyAuth implements Host {
     }
 
     @Subscribe
+    public void onConnected(ServerPostConnectEvent e) {
+        UUID player = e.getPlayer().getUniqueId();
+        boolean limbo = e.getPlayer().getCurrentServer().map(c -> c.getServer().equals(router.limbo().orElse(null))).orElse(false);
+        if (limbo) later(() -> packs.arrived(player));
+    }
+
+    @Subscribe
     public void onKicked(KickedFromServerEvent e) {
         router.kicked(e);
     }
@@ -258,6 +267,20 @@ public final class ProxyAuth implements Host {
     @Override
     public void clearActionBar(Who player) {
         proxy.getPlayer(player.id()).ifPresent(p -> p.sendActionBar(Component.empty()));
+    }
+
+    Lang lang() {
+        return core.lang();
+    }
+
+    /** The player used the lobby's compass. Any thread. */
+    void play(UUID player) {
+        later(() -> {
+            Who who = player(player);
+            if (who == null) return;
+            if (core.waiting(player)) core.remind(who);
+            else router.play(player);
+        });
     }
 
     ProxyServer proxy() {

@@ -96,3 +96,13 @@ Checked so far on a Mac with two vanilla 26.4 clients, a scratch game server, It
 - [ ] A lobby world copied from a real build (`lobby-world/region/`)
 - [ ] The lobby built for 26.4.1 against a 26.4.1 client and game server (only the 26.4 build was tried)
 - [ ] Paper on its own (no proxy) still registers, logs in, hides the inventory and gives it back: since the login code moved into AuthCore only the unit tests have run there
+
+### The End hub with a real client
+
+**Kind:** Needs testing · **Environment:** real 26.4 client on the lobby (headless bots can't move or aim)
+
+- [ ] The End sky shows, and the plaza, signs and crystals look right
+- [ ] A wind charge at the feet lifts about as high as in vanilla, standing, jumping and falling
+- [ ] The spear lunges about as far as in vanilla
+- [ ] Both courses can be finished; checkpoints, falls, times and records work
+- [ ] The resource pack prompt stays up after a quick rejoin, and comes back when it was lost

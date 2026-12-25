@@ -16,7 +16,7 @@ Works in offline mode (on its own or behind a proxy) and in online mode, where i
 
 ## Lobby on a Velocity proxy
 
-The same jar also runs on a [Velocity](https://papermc.io/software/velocity) proxy, the only address players connect to. Every player first lands in the lobby, a small island in the sea that the plugin runs inside Velocity itself ([Minestom](https://minestom.net), no second server). Players there see each other, walk about and chat once they've logged in. They log in exactly as above and load the server's resource packs, and only then go on to the game server. When the game server restarts or crashes, its players go back to the limbo with "The server is restarting", and once it is up they are sent back by themselves, a few every two seconds. They don't log in again and their resources don't reload. If a pack changed with the restart, the new one loads in the limbo before they go back, so the reload never happens in the middle of the game.
+The same jar also runs on a [Velocity](https://papermc.io/software/velocity) proxy, the only address players connect to. Every player first lands in the lobby, an island under the End sky that the plugin runs inside Velocity itself ([Minestom](https://minestom.net), no second server). Players there see each other, walk about and chat once they've logged in. They log in exactly as above, and stay until they right-click the compass: that loads the server's resource packs and takes them to the game server (`proxy.lobby.compass: false` sends them on by themselves). When the game server restarts or crashes, its players go back to the limbo with "The server is restarting", and once it is up they are sent back by themselves, a few every two seconds. They don't log in again and their resources don't reload. If a pack changed with the restart, the new one loads in the limbo before they go back, so the reload never happens in the middle of the game.
 
 Setting it up:
 
@@ -27,7 +27,7 @@ Setting it up:
    game = "127.0.0.1:25566"
    try = ["limbo"]
    ```
-2. **The lobby** listens on `proxy.lobby.host` and `port` (127.0.0.1:30066, the `limbo` entry above) and reads Velocity's `forwarding.secret`. It speaks exactly one Minecraft version, which must be the game server's: the jar is built for 26.4.1, and `sh gradlew build -PminestomVersion=2026.12.14a-26.4` builds it for 26.4 (versions are listed under `net.minestom:minestom` on Maven Central). To use a built world instead of the island, copy a vanilla world's `region/` folder to `plugins/ucucraft-auth/lobby-world/region/` and set `proxy.lobby.spawn-*`. With `proxy.lobby.enabled` off, any limbo server can stand at that address instead, such as [PicoLimbo](https://modrinth.com/plugin/picolimbo-java-wrapper) (it accepts every version, but players can't see each other there).
+2. **The lobby** listens on `proxy.lobby.host` and `port` (127.0.0.1:30066, the `limbo` entry above) and reads Velocity's `forwarding.secret`. It speaks exactly one Minecraft version, which must be the game server's: the jar is built for 26.4.1, and `sh gradlew build -PminestomVersion=2026.12.14a-26.4` builds it for 26.4 (versions are listed under `net.minestom:minestom` on Maven Central). To use a built world instead of the hub (it gets the items but no parkour), copy a vanilla world's `region/` folder to `plugins/ucucraft-auth/lobby-world/region/` and set `proxy.lobby.spawn-*`. With `proxy.lobby.enabled` off, any limbo server can stand at that address instead, such as [PicoLimbo](https://modrinth.com/plugin/picolimbo-java-wrapper) (it accepts every version, but players can't see each other there).
 3. **The game server**: bind it to localhost (`server-ip=127.0.0.1` and its own port in `server.properties`), so only the proxy reaches it. In `config/paper-global.yml` under `proxies.velocity` set `enabled: true`, `online-mode: false` and the same `secret`. Keep this jar there with `backend.enabled: true` and `backend.accounts-file` pointing at the proxy's `plugins/ucucraft-auth/accounts.json`: the game server then holds nobody and only reads the accounts for UcucraftTickets. `/auth` typed on the game server is answered by the proxy.
 4. **Resource packs**: list each pack under `proxy.packs.list` in the proxy's `plugins/ucucraft-auth/config.yml`. `fetch` is the game server's own pack host, where the proxy reads the pack to learn its hash; `url` is where players download it, with `{sha1}` for the hash:
    ```yaml
@@ -43,6 +43,15 @@ Setting it up:
    ```
    Then turn off the game server's own sending: `resource-pack.send-on-join: false` in UcucraftItems and UcucraftWeather (Weather also `assume-loaded: true`), and the same for any other plugin that sends a pack. With `proxy.packs.required` (on by default) a player who declines or fails a pack is told how to enable server resource packs and disconnected.
 5. **Restarts**: kicks from the game server whose text or translation key contains one of `proxy.restart-kick-messages` count as a restart. Paper's stop sends `multiplayer.disconnect.server_shutdown`, which is in the list. Any other kick, such as a ban, disconnects the player with its reason. A crash counts as a restart too.
+
+### The End hub
+
+The built-in lobby is a plaza on an End island, with the End's sky, obsidian spires and floating signs. Everyone holds an unbreakable spear with Lunge III, wind charges that never run out (both push as in vanilla), and the compass. Nobody takes damage, and a fall leads back to the plaza.
+
+- **Parkour** (east side): 44 sprint jumps up around the island. Using the spear or a wind charge ends the run.
+- **Wind Run** (west side): wide gaps for the spear and high ledges for wind charges.
+
+A run starts on leaving the first platform. The experience level counts the seconds, a fall goes back to the last checkpoint, and best times last until the proxy restarts.
 
 ### Opening a new world with parties
 

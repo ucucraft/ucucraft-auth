@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import net.ucucraft.auth.Conf;
 
@@ -21,7 +23,12 @@ import net.ucucraft.auth.Conf;
  * their own whose parent is the JDK's, so Minestom's Adventure, Gson and SLF4J never meet Velocity's.
  * The two sides only share JDK types: a settings map in, an AutoCloseable out.
  */
-final class LobbyHost {
+public final class LobbyHost {
+    /** The messages the lobby shows, under hub. in the language files. */
+    public static final List<String> TEXTS = List.of("title", "subtitle", "spear", "spear-lore", "wind", "wind-lore", "compass", "compass-lore",
+        "classic-sign", "wind-sign", "finish-sign", "classic-start", "wind-start", "checkpoint", "finish", "finish-best",
+        "classic-record", "wind-record", "run-left", "run-toys");
+
     private final ProxyAuth plugin;
     private AutoCloseable running;
     private URLClassLoader loader;
@@ -48,6 +55,10 @@ final class LobbyHost {
             for (String key : List.of("spawn-x", "spawn-y", "spawn-z", "spawn-yaw", "spawn-spread", "floor", "time")) {
                 if (c.get("proxy.lobby." + key) instanceof Number n) s.put(key, n);
             }
+            Map<String, String> texts = new LinkedHashMap<>();
+            for (String key : TEXTS) texts.put(key, plugin.lang().raw("hub." + key));
+            s.put("texts", texts);
+            s.put("play", (Consumer<UUID>) plugin::play);
             loader = new URLClassLoader("ucucraft-lobby", unpack(), ClassLoader.getPlatformClassLoader());
             Thread thread = Thread.currentThread();
             ClassLoader before = thread.getContextClassLoader();

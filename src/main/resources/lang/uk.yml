@@ -175,6 +175,7 @@ tg:
 
 # На проксі Velocity: лімбо, ресурспаки й перезапуски.
 proxy:
+  compass: "<gray>Роззирніться, спробуйте паркур, а коли захочете грати, <white>клацніть правою кнопкою з компасом</white>."
   restarting: "<yellow>Сервер перезапускається. Ви повернетеся самі, щойно він запрацює."
   starting: "<yellow>Сервер ще не запустився. Ви зайдете самі, щойно він запрацює."
   lost: "<gray>З'єднання з сервером втрачено."
@@ -223,3 +224,26 @@ lobby:
   closed: "<gray>Світ знову закрито: хто входить тепер, чекає в лобі. Ті, хто вже там, лишаються."
   status-waiting: "<gray>Ще не відкрито. Гуртів: <white><parties></white>, у них гравців: <white><members></white>. Тримати гравців у лобі: <white><wait></white>."
   status-open: "<gray>Відкрито. Гуртів: <white><parties></white>, разом почали гравців: <white><members></white>."
+
+# Хаб лобі в Краї: написи в повітрі, предмети й повідомлення паркуру.
+hub:
+  title: "<gradient:#c77dff:#7b2ff7><b>UCUCraft</b></gradient>"
+  subtitle: "<gray>Розколоте море · візьміть <white>компас</white>, щоб відплисти"
+  spear: "<#c77dff>Спис із випадом"
+  spear-lore: "<gray>Вдарте, щоб ривком полетіти вперед"
+  wind: "<#9be8ff>Заряди вітру"
+  wind-lore: "<gray>Не закінчуються. Киньте під ноги, щоб злетіти"
+  compass: "<#2aabee>Відплисти"
+  compass-lore: "<gray>Правий клік, щоб потрапити в Розколоте море"
+  classic-sign: "<#c77dff><b>Паркур</b>\n<gray>Лише стрибки"
+  wind-sign: "<#9be8ff><b>Забіг вітру</b>\n<gray>Спис і заряди вітру"
+  finish-sign: "<green><b>Фініш"
+  classic-start: "<gray>Паркур: час піде, щойно ви зійдете з платформи. Спис і заряди вітру завершують забіг."
+  wind-start: "<gray>Забіг вітру: широкі прогалини долайте списом, високі уступи зарядами вітру. Час піде, щойно ви зійдете з платформи."
+  checkpoint: "<gray>Контрольна точка <white><n></white> з <white><of></white>"
+  finish: "<gray>Ваш час <white><time></white>. Найкращий: <white><best></white>."
+  finish-best: "<gray>Ваш час <white><time></white>, найкращий досі."
+  classic-record: "<gray>Рекорд паркуру тепер у <white><player></white>: <white><time></white>"
+  wind-record: "<gray>Рекорд забігу вітру тепер у <white><player></white>: <white><time></white>"
+  run-left: "<gray>Забіг завершено: ви повернулися на площу."
+  run-toys: "<gray>Забіг завершено: на паркурі лише стрибки. На забігу вітру з іншого боку дозволено все."

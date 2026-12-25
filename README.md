@@ -46,7 +46,7 @@ Setting it up:
 
 ### The End hub
 
-The built-in lobby is a plaza on an End island, with the End's sky, obsidian spires and floating signs. Everyone holds an unbreakable spear with Lunge III, wind charges that never run out (both push as in vanilla), and the compass. Nobody takes damage, and a fall leads back to the plaza.
+The built-in lobby is a plaza on an End island, with the End's sky, obsidian spires and floating signs. Everyone holds an unbreakable spear with Lunge III, wind charges that never run out (both push as in vanilla), and the compass. Players can rearrange these items, and the lobby remembers each player's layout until it restarts. Nobody takes damage, and a fall leads back to the plaza.
 
 - **Parkour** (east side): 44 sprint jumps up around the island. Using the spear or a wind charge ends the run.
 - **Wind Run** (west side): wide gaps for the spear and high ledges for wind charges.

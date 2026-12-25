@@ -1,5 +1,6 @@
 package net.ucucraft.auth.lobbyserver;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -11,21 +12,26 @@ import net.minestom.server.component.DataComponents;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.coordinate.Vec;
 import net.minestom.server.entity.Player;
+import net.minestom.server.entity.PlayerHand;
 import net.minestom.server.event.EventNode;
 import net.minestom.server.event.inventory.InventoryPreClickEvent;
 import net.minestom.server.event.item.ItemDropEvent;
 import net.minestom.server.event.player.PlayerDisconnectEvent;
+import net.minestom.server.event.player.PlayerPacketEvent;
 import net.minestom.server.event.player.PlayerStabEvent;
-import net.minestom.server.event.player.PlayerSwapItemEvent;
 import net.minestom.server.event.player.PlayerTickEvent;
 import net.minestom.server.event.player.PlayerUseItemEvent;
 import net.minestom.server.event.trait.PlayerEvent;
 import net.minestom.server.event.Event;
+import net.minestom.server.inventory.PlayerInventory;
+import net.minestom.server.inventory.click.Click;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 import net.minestom.server.item.component.EnchantmentList;
 import net.minestom.server.item.enchant.Enchantment;
+import net.minestom.server.network.packet.client.play.ClientCloseWindowPacket;
 import net.minestom.server.sound.SoundEvent;
+import net.minestom.server.utils.inventory.PlayerInventoryUtils;
 
 /** What everyone holds in the hub: a lunge spear, wind charges that never run out, and the compass to the game. */
 final class Toys {
@@ -65,6 +71,8 @@ final class Toys {
     }
 
     private final Map<UUID, Charge> charges = new ConcurrentHashMap<>();
+    /** Each player's own slots for the items, until the proxy restarts. */
+    private final Map<UUID, Map<Material, Integer>> layouts = new ConcurrentHashMap<>();
     private final ItemStack spear, wind, compass;
     private final Motion motion;
     private final Parkour parkour;
@@ -85,15 +93,73 @@ final class Toys {
 
     void give(Player p) {
         p.getInventory().clear();
-        p.getInventory().setItemStack(SPEAR, spear);
-        p.getInventory().setItemStack(WIND, wind);
-        p.getInventory().setItemStack(COMPASS, compass);
+        Map<Material, Integer> layout = layouts.getOrDefault(p.getUuid(), Map.of());
+        for (ItemStack item : kit().values()) {
+            Integer slot = layout.get(item.material());
+            if (slot != null) p.getInventory().setItemStack(slot, item);
+        }
+        restore(p);
+    }
+
+    /** The items by the slot they start in. */
+    private Map<Integer, ItemStack> kit() {
+        return Map.of(SPEAR, spear, WIND, wind, COMPASS, compass);
+    }
+
+    /** Where this item lies, or -1. Crafting and armour slots don't count. */
+    private static int find(PlayerInventory inventory, Material material) {
+        for (int slot = 0; slot < PlayerInventoryUtils.CRAFT_RESULT; slot++)
+            if (inventory.getItemStack(slot).material() == material) return slot;
+        int offhand = PlayerInventoryUtils.OFFHAND_SLOT;
+        return inventory.getItemStack(offhand).material() == material ? offhand : -1;
+    }
+
+    /** Remembers how the player arranged the items, for their next visit. */
+    private void remember(Player p) {
+        Map<Material, Integer> layout = new HashMap<>();
+        for (ItemStack item : kit().values()) {
+            int slot = find(p.getInventory(), item.material());
+            if (slot >= 0) layout.put(item.material(), slot);
+        }
+        layouts.put(p.getUuid(), layout);
+    }
+
+    /** Closing the inventory puts what the cursor holds back into it, as in vanilla; Minestom leaves it there. */
+    private static void putBack(Player p) {
+        PlayerInventory inventory = p.getInventory();
+        ItemStack held = inventory.getCursorItem();
+        int free = find(inventory, Material.AIR);
+        if (held.isAir() || free < 0) return;
+        inventory.setCursorItem(ItemStack.AIR);
+        inventory.setItemStack(free, held);
+    }
+
+    /** Puts every item the player doesn't have in its first slot, or a free one: the start, or an item lost on the way. */
+    private void restore(Player p) {
+        PlayerInventory inventory = p.getInventory();
+        kit().forEach((slot, item) -> {
+            if (inventory.getCursorItem().material() == item.material() || find(inventory, item.material()) >= 0) return;
+            int free = slot;
+            if (!inventory.getItemStack(free).isAir()) free = find(inventory, Material.AIR);
+            if (free >= 0) inventory.setItemStack(free, item);
+        });
+    }
+
+    /** Items may move about the inventory, hotbar and offhand, but not into crafting or armour slots or out. */
+    private static boolean allowed(InventoryPreClickEvent e) {
+        List<Integer> slots = e.getClick() instanceof Click.Drag drag ? drag.slots() : List.of(e.getSlot());
+        return !(e.getClick() instanceof Click.DropSlot) && !(e.getClick() instanceof Click.DropCursor)
+            && slots.stream().noneMatch(s -> s >= PlayerInventoryUtils.CRAFT_RESULT && s < PlayerInventoryUtils.OFFHAND_SLOT);
     }
 
     void listen(EventNode<Event> events) {
-        events.addListener(InventoryPreClickEvent.class, e -> e.setCancelled(true));
+        events.addListener(InventoryPreClickEvent.class, e -> {
+            if (!allowed(e)) e.setCancelled(true);
+        });
+        events.addListener(PlayerPacketEvent.class, e -> {
+            if (e.getPacket() instanceof ClientCloseWindowPacket) putBack(e.getPlayer());
+        });
         events.addListener(ItemDropEvent.class, e -> e.setCancelled(true));
-        events.addListener(PlayerSwapItemEvent.class, e -> e.setCancelled(true));
         events.addListener(PlayerUseItemEvent.class, e -> {
             Material m = e.getItemStack().material();
             if (m == Material.COMPASS) {
@@ -103,14 +169,21 @@ final class Toys {
                 e.setCancelled(true);
                 if (ready(e, WIND, WIND_MILLIS)) blow(e.getPlayer());
                 // The client has already taken one away.
-                e.getPlayer().getInventory().sendSlotRefresh(WIND, wind);
+                int slot = e.getHand() == PlayerHand.OFF ? PlayerInventoryUtils.OFFHAND_SLOT : e.getPlayer().getHeldSlot();
+                e.getPlayer().getInventory().sendSlotRefresh(slot, e.getItemStack());
             }
         });
         events.addListener(PlayerStabEvent.class, e -> {
             if (e.getItemStack().material() == Material.NETHERITE_SPEAR && charge(e.getPlayer()).stab()) lunge(e.getPlayer());
         });
-        events.addListener(PlayerTickEvent.class, e -> charge(e.getPlayer()).tick(e.getPlayer().getItemInMainHand().material()));
+        events.addListener(PlayerTickEvent.class, e -> {
+            Player p = e.getPlayer();
+            charge(p).tick(p.getItemInMainHand().material());
+            if (p.getAliveTicks() % 20 == 0) restore(p);
+        });
         events.addListener(PlayerDisconnectEvent.class, e -> {
+            putBack(e.getPlayer());
+            remember(e.getPlayer());
             charges.remove(e.getPlayer().getUuid());
             for (int slot : new int[] {WIND, COMPASS}) ready.remove(slot + " " + e.getPlayer().getUuid());
             motion.forget(e.getPlayer());

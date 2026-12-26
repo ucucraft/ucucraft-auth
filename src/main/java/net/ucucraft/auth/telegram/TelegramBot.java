@@ -2,12 +2,13 @@ package net.ucucraft.auth.telegram;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import java.util.function.Predicate;
 import java.util.logging.Logger;
 
 /**
  * Long-polls the bot on a daemon thread and hands text messages and button presses to a
- * {@link Handler}. Telegram lets only one program read a bot's updates, so this bot must not be
- * shared with UcucraftTickets or anything else.
+ * {@link Handler}. Telegram lets only one program read a bot's updates: to share the bot with
+ * UcucraftTickets, {@link #forward} passes on every update that isn't about logins.
  */
 public final class TelegramBot {
     /** Called on the polling thread: hand the work to the main thread. */
@@ -25,11 +26,22 @@ public final class TelegramBot {
     private volatile String username;
     private volatile long lastPoll;
     private Thread thread;
+    private volatile TelegramForward forward;
+    private volatile Predicate<JsonObject> forLogin = u -> true;
 
     public TelegramBot(TelegramApi api, Handler handler, Logger logger) {
         this.api = api;
         this.handler = handler;
         this.logger = logger;
+    }
+
+    /** Passes on the updates {@code forLogin} turns down; null stops passing them on. */
+    public void forward(TelegramForward forward, Predicate<JsonObject> forLogin) {
+        TelegramForward old = this.forward;
+        this.forLogin = forLogin;
+        this.forward = forward;
+        api.receiveEverything(forward != null);
+        if (old != null && old != forward) old.stop();
     }
 
     public TelegramApi api() {
@@ -55,6 +67,7 @@ public final class TelegramBot {
 
     public void stop() {
         running = false;
+        if (forward != null) forward.stop();
         if (thread != null) thread.interrupt();
     }
 
@@ -65,6 +78,8 @@ public final class TelegramBot {
             try {
                 if (username == null) {
                     username = api.username();
+                    // It answered, so it counts as online now, not only after the first long poll returns.
+                    lastPoll = System.currentTimeMillis();
                     logger.info("Telegram bot @" + username + " is connected.");
                 }
                 var updates = api.updates(offset, POLL_SECONDS);
@@ -100,6 +115,11 @@ public final class TelegramBot {
     }
 
     private void dispatch(JsonObject update) {
+        TelegramForward f = forward;
+        if (f != null && !forLogin.test(update)) {
+            f.forward(update);
+            return;
+        }
         if (update.has("callback_query")) {
             JsonObject q = update.getAsJsonObject("callback_query");
             if (!q.has("message") || !q.has("data")) return;

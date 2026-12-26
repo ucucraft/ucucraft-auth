@@ -41,8 +41,8 @@ Setting it up:
            fetch: "http://127.0.0.1:8102/pack.zip"
            url: "http://play.example.com:8102/{sha1}.zip"
    ```
-   Then turn off the game server's own sending: `resource-pack.send-on-join: false` in UcucraftItems and UcucraftWeather (Weather also `assume-loaded: true`), and the same for any other plugin that sends a pack. With `proxy.packs.required` (on by default) a player who declines or fails a pack is told how to enable server resource packs and disconnected.
-5. **Restarts**: kicks from the game server whose text or translation key contains one of `proxy.restart-kick-messages` count as a restart. Paper's stop sends `multiplayer.disconnect.server_shutdown`, which is in the list. Any other kick, such as a ban, disconnects the player with its reason. A crash counts as a restart too.
+   Then turn off the game server's own sending: `resource-pack.send-on-join: false` in UcucraftItems and UcucraftWeather (Weather also `assume-loaded: true`), and the same for any other plugin that sends a pack. With `proxy.packs.required` (on by default) the download prompt says why the packs are needed. A player who declines is disconnected with Minecraft's own text, which a server can't change; one whose download fails is told to join again.
+5. **Restarts**: kicks from the game server whose text or translation key contains one of `proxy.restart-kick-messages` count as a restart. Paper's stop sends `multiplayer.disconnect.server_shutdown`, which is in the list. Any other kick, such as a ban, disconnects the player with its reason. A crash counts as a restart too. A hung server does as well: the game server's copy of this plugin sends a sign of life every two seconds through its players, and after `proxy.hung-seconds` (15) without one the proxy moves them to the lobby until the server answers again. This needs the same version of the jar on both sides; 0 turns it off.
 
 ### The End hub
 
@@ -68,7 +68,7 @@ Velocity has no permission defaults: everybody may use `/auth mode`, `ip`, `pass
 ## Setting up Telegram
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and put its token in `telegram.bot-token`.
-2. Give this plugin a bot of its own. Telegram lets only one program read a bot's messages, so a token shared with UcucraftTickets breaks both.
+2. Telegram lets only one program read a bot's messages, so don't give the token to another program that reads them. To share the bot with UcucraftTickets on the game server, fill in `telegram.forward`: every update that isn't about logins (link codes, `/accounts`, the Approve, Deny, Trust and Not me buttons) is POSTed to `url` with `secret` in `X-Relay-Secret`, one at a time and in order. Tickets runs with `telegram.updates.mode: relay` and the same token and secret ([its README](https://github.com/ucucraft/ucucraft-tickets#staff-in-telegram)). For a self-signed certificate at `url`, put its SHA-256 fingerprint in `certificate-sha256`. While `url` can't be reached, `/start` and `/help` get this plugin's help and anything else a note that tickets are unavailable.
 3. `/auth reload`. The console says `Telegram bot @name is connected.`
 
 With no token, Telegram is off: nobody is asked to link, `telegram` mode is unavailable, and accounts already in it log in by password.

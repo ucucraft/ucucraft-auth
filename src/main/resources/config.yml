@@ -5,8 +5,9 @@ language: en
 server-name: "UCUCraft"
 
 telegram:
-  # Token from @BotFather. Give this plugin a bot of its own: Telegram lets only one program read a
-  # bot's messages, so a token shared with UcucraftTickets breaks both. Empty turns Telegram off.
+  # Token from @BotFather. Telegram lets only one program read a bot's messages, so don't give this
+  # token to another program that reads them; to share the bot with UcucraftTickets, use forward.
+  # Empty turns Telegram off.
   bot-token: ""
   # Every player must link a Telegram account before they can play. Ignored while bot-token is empty.
   required: true
@@ -22,6 +23,16 @@ telegram:
   password-fallback: true
   # Bot API address, for a local Bot API server or a proxy.
   api-url: "https://api.telegram.org"
+  # Share this bot with UcucraftTickets: every update that isn't about logins (link codes, /accounts,
+  # the approval buttons) is POSTed to url with the secret in X-Relay-Secret. Tickets runs with
+  # telegram.updates.mode: relay and the same secret. While url can't be reached, players get the
+  # login help for /start and a note that tickets are unavailable for anything else. Empty url: off.
+  forward:
+    url: ""
+    # At least 16 characters, the same on both sides.
+    secret: ""
+    # SHA-256 fingerprint of url's certificate when it is self-signed; empty checks it the usual way.
+    certificate-sha256: ""
 
 login:
   # Modes players may choose with /auth mode. Leave one to force it on everybody.
@@ -65,6 +76,10 @@ proxy:
   # multiplayer.disconnect.server_shutdown) contains one of these send the player back to the limbo
   # to wait for it, like a crash does. Any other kick (a ban, /kick) disconnects the player.
   restart-kick-messages: ["server_shutdown", "server closed", "restart", "internal server connection error", "internal-server-connection-error", "connection-error"]
+  # A game server that hangs says nothing for this long, and its players go to the limbo to wait for it.
+  # Velocity itself drops a silent connection after 30 seconds, so keep this under 25. Needs this
+  # plugin on the game server with backend.enabled. 0 turns it off.
+  hung-seconds: 15
   # Players let into the game server every two seconds, so a restart is not a rush of joins.
   return-per-tick: 3
   # Players who may use the admin commands without a permissions plugin on the proxy.
@@ -105,7 +120,7 @@ proxy:
     # Kick players who decline or fail a pack. Off: they go on without it.
     required: true
     timeout-seconds: 180
-    # Text on the client's download prompt (MiniMessage). Empty for none.
+    # Text on the client's download prompt (MiniMessage). Empty for the one in the language file.
     prompt: ""
     # Each pack: fetch is where the proxy reads it to learn its hash (the game server's own pack
     # host, usually on localhost); url is where players download it, with {sha1} for the hash.

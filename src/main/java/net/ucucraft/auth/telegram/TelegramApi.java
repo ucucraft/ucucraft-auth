@@ -32,12 +32,19 @@ public final class TelegramApi {
     private final String base;
     private final Logger logger;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    /** Also ask for my_chat_member updates, which only a program the updates are passed on to uses. */
+    private volatile boolean everything;
 
     public TelegramApi(String apiUrl, String token, Logger logger) {
         String url = apiUrl == null || apiUrl.isBlank() ? "https://api.telegram.org" : apiUrl.strip();
         if (url.endsWith("/")) url = url.substring(0, url.length() - 1);
         this.base = url + "/bot" + token + "/";
         this.logger = logger;
+    }
+
+    /** Whether to ask Telegram for the update kinds only a forwarded-to program needs. */
+    public void receiveEverything(boolean on) {
+        everything = on;
     }
 
     /** The bot's @username, without the @. Blocks. */
@@ -53,6 +60,7 @@ public final class TelegramApi {
         var allowed = new JsonArray();
         allowed.add("message");
         allowed.add("callback_query");
+        if (everything) allowed.add("my_chat_member");
         body.add("allowed_updates", allowed);
         return call("getUpdates", body, timeoutSeconds + 15).getAsJsonArray();
     }

@@ -9,6 +9,7 @@ import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.command.CommandExecuteEvent;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.LoginEvent;
+import com.velocitypowered.api.event.connection.PluginMessageEvent;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.player.PlayerChatEvent;
 import com.velocitypowered.api.event.player.KickedFromServerEvent;
@@ -22,6 +23,8 @@ import com.velocitypowered.api.permission.Tristate;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
+import com.velocitypowered.api.proxy.ServerConnection;
+import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.Collection;
@@ -57,6 +60,9 @@ public final class ProxyAuth implements Host {
     private final Logger logger;
     private final ScheduledExecutorService main;
     private AuthCore core;
+    /** The same channel as AuthPlugin.ALIVE, whose class the proxy can't load. */
+    private static final MinecraftChannelIdentifier ALIVE = MinecraftChannelIdentifier.from("ucucraft:alive");
+
     private Packs packs;
     private Router router;
     private Parties parties;
@@ -88,6 +94,7 @@ public final class ProxyAuth implements Host {
             lobby = new LobbyHost(this);
             settings();
         });
+        proxy.getChannelRegistrar().register(ALIVE);
         // On this thread, before players can join: Minestom binds its port here.
         lobby.start(core.config());
         main.scheduleAtFixedRate(() -> call(core::tick), 1, 1, TimeUnit.SECONDS);
@@ -168,6 +175,14 @@ public final class ProxyAuth implements Host {
     @Subscribe
     public void onKicked(KickedFromServerEvent e) {
         router.kicked(e);
+    }
+
+    /** The game server's sign of life. Never passed on, whoever sent it. */
+    @Subscribe
+    public void onPluginMessage(PluginMessageEvent e) {
+        if (!e.getIdentifier().equals(ALIVE)) return;
+        e.setResult(PluginMessageEvent.ForwardResult.handled());
+        if (e.getSource() instanceof ServerConnection server) router.alive(server.getPlayer().getUniqueId());
     }
 
     @Subscribe

@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -41,6 +42,10 @@ final class Router {
     /** Players stay in the lobby until they use its compass. */
     private boolean compass;
     private boolean gameUp, pinging, refreshing;
+    /** When the game server last showed a sign of life through each player's connection. */
+    private final Map<UUID, Long> alive = new ConcurrentHashMap<>();
+    /** Milliseconds without a sign of life before the game server counts as hung; 0 never. */
+    private long hungAfter = 15_000;
     /** The game server was down since the packs were last read, so they may have changed. */
     private boolean packsStale = true;
 
@@ -57,6 +62,7 @@ final class Router {
         restartReasons = c.strings("proxy.restart-kick-messages").stream().map(s -> s.toLowerCase(Locale.ROOT)).toList();
         compass = c.bool("proxy.lobby.enabled", false) && c.bool("proxy.lobby.compass", true);
         perTick = Math.max(1, c.integer("proxy.return-per-tick", 3));
+        hungAfter = 1000L * Math.max(0, c.integer("proxy.hung-seconds", 15));
         if (limbo().isEmpty()) plugin.logger().warning("No server named '" + limboName + "' in velocity.toml (proxy.limbo).");
         if (game().isEmpty()) plugin.logger().warning("No server named '" + gameName + "' in velocity.toml (proxy.game).");
     }
@@ -110,11 +116,50 @@ final class Router {
         queue.remove(player);
         connecting.remove(player);
         admitted.remove(player);
+        alive.remove(player);
+    }
+
+    /** The game server's main thread runs: it just said so through this player's connection. Any thread. */
+    void alive(UUID player) {
+        alive.put(player, System.currentTimeMillis());
+    }
+
+    /**
+     * Players on a game server that has gone quiet go back to the limbo. Velocity drops a connection
+     * that has been silent for 30 seconds without asking anyone, so this has to come first. A game
+     * server that never sent a sign of life (an older plugin) is left alone.
+     */
+    private void rescue() {
+        if (hungAfter == 0) return;
+        long now = System.currentTimeMillis();
+        for (var e : alive.entrySet()) {
+            if (now - e.getValue() < hungAfter) continue;
+            UUID id = e.getKey();
+            alive.remove(id);
+            Optional<Player> found = plugin.proxy().getPlayer(id);
+            Optional<RegisteredServer> limbo = limbo();
+            if (found.isEmpty() || limbo.isEmpty() || !on(found.get(), gameName)) continue;
+            Player p = found.get();
+            plugin.logger().warning("The game server has not answered for " + (now - e.getValue()) / 1000 + " s; " + p.getUsername() + " goes to the lobby.");
+            admitted.remove(id);
+            gameUp = false;
+            packsStale = true;
+            p.createConnectionRequest(limbo.get()).connect().whenComplete((result, error) -> plugin.later(() -> {
+                if (error != null || result == null || !result.isSuccessful()) return;
+                p.sendMessage(core.lang().prefixed("proxy.restarting"));
+                queue.add(id);
+            }));
+        }
+    }
+
+    private static boolean on(Player p, String server) {
+        return p.getCurrentServer().map(c -> c.getServerInfo().getName().equals(server)).orElse(false);
     }
 
     /** Every two seconds: check the game server and let the next few in. */
     void tick() {
         packs.tick();
+        rescue();
         if (queue.isEmpty() || pinging || refreshing) return;
         var game = game();
         if (game.isEmpty()) return;

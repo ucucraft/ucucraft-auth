@@ -1,5 +1,6 @@
 package net.ucucraft.auth;
 
+import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.text.DateFormat;
 import java.util.ArrayList;
@@ -22,6 +23,7 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.ucucraft.auth.telegram.TelegramApi;
 import net.ucucraft.auth.telegram.TelegramApi.Button;
 import net.ucucraft.auth.telegram.TelegramBot;
+import net.ucucraft.auth.telegram.TelegramForward;
 
 /**
  * Logins for the Sundered Sea, the same on Paper and on the Velocity proxy. Every player registers a
@@ -66,7 +68,8 @@ public final class AuthCore implements TelegramBot.Handler {
     private final Lang lang = new Lang();
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
     private final Map<String, UUID> online = new ConcurrentHashMap<>();
-    private final Map<String, LinkCode> links = new HashMap<>();
+    /** Written on the main thread only; concurrent so the Telegram thread can look codes up. */
+    private final Map<String, LinkCode> links = new ConcurrentHashMap<>();
     private final Map<String, UUID> approvals = new HashMap<>();
     private final Set<UUID> loggedOut = new HashSet<>();
     private final ExecutorService hasher = Executors.newFixedThreadPool(2, r -> {
@@ -77,6 +80,7 @@ public final class AuthCore implements TelegramBot.Handler {
     private Accounts accounts;
     private TelegramBot bot;
     private String botKey = "";
+    private String forwardKey = "";
     private Settings settings;
     private Conf config = new Conf(Map.of(), Map.of());
     /** The account file could not be read: nobody may join rather than everybody. */
@@ -174,6 +178,20 @@ public final class AuthCore implements TelegramBot.Handler {
                 bot.start();
             }
         }
+        String fUrl = c.string("telegram.forward.url", "").strip(), fSecret = c.string("telegram.forward.secret", "").strip();
+        String fPin = c.string("telegram.forward.certificate-sha256", "").strip();
+        String fKey = key + "|" + fUrl + "|" + fSecret + "|" + fPin;
+        if (bot != null && !fKey.equals(forwardKey)) {
+            forwardKey = fKey;
+            if (fUrl.isEmpty()) bot.forward(null, u -> true);
+            else if (fSecret.length() < 16) {
+                host.logger().warning("telegram.forward.url is set but telegram.forward.secret is shorter than 16 characters: nothing is passed on.");
+                bot.forward(null, u -> true);
+            } else {
+                bot.forward(new TelegramForward(fUrl, fSecret, fPin, host.logger(), this::notForwarded), u -> forLogin(u, code -> links.containsKey(code.toUpperCase(Locale.ROOT))));
+                host.logger().info("Telegram updates that aren't about logins go on to " + fUrl + ".");
+            }
+        } else if (bot == null) forwardKey = "";
         boolean required = c.bool("telegram.required", true);
         if (required && bot == null) host.logger().warning("telegram.required is on but no telegram.bot-token is set: nobody is asked to link Telegram.");
         settings = new Settings(c.string("server-name", "UCUCraft"), required && bot != null,
@@ -421,6 +439,57 @@ public final class AuthCore implements TelegramBot.Handler {
     @Override
     public void button(long chat, long from, long message, String callbackId, String data) {
         later(() -> onButton(chat, from, message, callbackId, data));
+    }
+
+    /**
+     * Whether an update belongs to the logins and stays here: the Approve/Deny/Trust/Not me buttons,
+     * and in the private chat /start with a code, /accounts, and a link code on its own when it is
+     * one waiting to be used (so a six-letter ticket reply isn't taken for one). With
+     * telegram.forward everything else goes on to UcucraftTickets. Polling thread.
+     */
+    static boolean forLogin(JsonObject update, java.util.function.Predicate<String> waitingCode) {
+        if (update.has("callback_query")) {
+            JsonObject q = update.getAsJsonObject("callback_query");
+            String data = q.has("data") ? q.get("data").getAsString() : "";
+            int colon = data.indexOf(':');
+            return Set.of("ap", "dn", "ar", "nm").contains(colon < 0 ? data : data.substring(0, colon));
+        }
+        if (!update.has("message")) return false;
+        JsonObject m = update.getAsJsonObject("message");
+        JsonObject chat = m.getAsJsonObject("chat");
+        if (!m.has("text") || chat == null || !chat.has("type") || !"private".equals(chat.get("type").getAsString())) return false;
+        String t = m.get("text").getAsString().strip();
+        String command = t.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        int at = command.indexOf('@');
+        if (at > 0) command = command.substring(0, at);
+        if (command.equals("/accounts")) return true;
+        if (command.equals("/start")) return t.split("\\s+").length > 1;
+        return Codes.looksLikeCode(t, CODE_LENGTH) && waitingCode.test(t);
+    }
+
+    /**
+     * An update that couldn't be passed on (the game server is down): the help for /start and /help,
+     * and a note for anything else a player sent, so nobody waits for an answer that won't come.
+     */
+    private void notForwarded(JsonObject update) {
+        if (bot == null) return;
+        if (update.has("callback_query")) {
+            JsonObject q = update.getAsJsonObject("callback_query");
+            bot.api().answer(q.get("id").getAsString(), lang.text("tg.tickets-down"));
+            return;
+        }
+        if (!update.has("message")) return;
+        JsonObject m = update.getAsJsonObject("message");
+        JsonObject chat = m.getAsJsonObject("chat");
+        if (chat == null || !chat.has("type") || !"private".equals(chat.get("type").getAsString())) return;
+        long id = chat.get("id").getAsLong();
+        String t = m.has("text") ? m.get("text").getAsString().strip().toLowerCase(Locale.ROOT) : "";
+        if (t.startsWith("/start") || t.startsWith("/help")) {
+            String from = m.has("from") && m.getAsJsonObject("from").has("username") ? "@" + m.getAsJsonObject("from").get("username").getAsString() : "";
+            text(id, from, "/accounts");
+        } else {
+            bot.api().send(id, lang.text("tg.tickets-down"));
+        }
     }
 
     private void onText(long chat, String from, String text) {

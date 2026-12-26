@@ -11,14 +11,15 @@ A mineflayer 26.1 bot joining a Paper 26.4 server through ViaVersion and ViaBack
 - Reproduce: scratch server with only ViaVersion and ViaBackwards, join with mineflayer `version: '26.1'`, let physics run.
 - Fix by finding a client library that speaks 26.4, or a Via setting that converts the 26.1 movement packet correctly.
 
-### A hung game server disconnects players instead of sending them to the lobby · #9
-
-Seen on 2026-12-19 with the Velocity proxy and the built-in lobby: the game server's main thread hung (a Countries self-test loop, since fixed) and Velocity dropped both players with "Your connection to game encountered a problem" (`read timed out`) instead of moving them to the lobby. A normal stop sends them to the lobby and back as designed. A crash or watchdog kill probably behaves like the hang.
-
-- Look at whether Velocity fires `KickedFromServerEvent` for a read timeout. If it does, Router should treat it like a restart and send the player to the lobby; if not, catch the disconnect another way.
-- Test by freezing the game server (for example `kill -STOP` on its Java process) with two players on.
-
 ## To test
+
+### Passing Telegram updates on to Tickets
+
+**Kind:** Needs testing · **Environment:** the live lobby with `telegram.forward` set
+
+- [ ] Logins still work with forwarding on: link codes, `/start <code>`, Approve, Deny, Trust this IP and Not me
+- [ ] A six-letter word that isn't a waiting code goes on to Tickets instead of answering "unknown code"
+- [ ] With the game server or its dashboard down, logins keep working and players get the try-again note
 
 ### Full login flow with a real 26.4 client and a real Telegram bot · #2
 
@@ -83,7 +84,8 @@ Password hashing runs off the main thread (PBKDF2, 600,000 iterations).
 Checked so far on a Mac with two vanilla 26.4 clients, a scratch game server, Items and Weather packs and no Telegram: the built-in lobby (both players see each other, chat after logging in, chat before it blocked), a party formed with `/party invite` and Accept, `/lobby launch` sending both in to one random jungle spot a few blocks apart with it as their forced respawn point, a whitelist refusal disconnecting instead of retrying, and with PicoLimbo before that: registering and logging in in the limbo, `/server game` refused before login, both packs loaded in the limbo and kept on the game server with no second reload, the game server's stop sending the player back to the limbo and returning them by themselves a second after it was up, a pack changed during the restart loading in the limbo before the return, and the proxy keeping sessions over its own restart. Still to check:
 
 - [ ] Telegram approval and linking from the limbo, and a linked account rejoining after a proxy restart without logging in
-- [ ] Declining the packs shows how to enable them and disconnects; a failed download says so
+- [ ] The pack prompt explains why the packs are needed; declining disconnects with Minecraft's own text, and a failed download says to join again
+- [ ] A game server that hangs for 15 seconds or more: its players go to the lobby by themselves and come back once it answers
 - [ ] Several players at a restart come back a few at a time, in order
 - [ ] A crash (kill the game server's process) sends players to the limbo like a stop does
 - [ ] `/kick` and bans on the game server disconnect instead of sending to the limbo

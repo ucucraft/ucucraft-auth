@@ -88,7 +88,8 @@ final class Packs {
         required = c.bool("proxy.packs.required", true);
         timeoutSeconds = Math.max(30, c.integer("proxy.packs.timeout-seconds", 180));
         String p = c.string("proxy.packs.prompt", "");
-        prompt = p.isBlank() ? Component.empty() : MiniMessage.miniMessage().deserialize(p);
+        // Who declines a required pack leaves with Minecraft's own words, so the prompt has to explain.
+        prompt = p.isBlank() ? core.lang().plain(required ? "proxy.packs-prompt" : "proxy.packs-prompt-optional") : MiniMessage.miniMessage().deserialize(p);
         var list = new ArrayList<Source>();
         for (Map<?, ?> m : c.sections("proxy.packs.list")) {
             String name = String.valueOf(m.get("name")), fetch = String.valueOf(m.get("fetch")), url = String.valueOf(m.get("url"));

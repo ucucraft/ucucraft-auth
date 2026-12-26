@@ -32,6 +32,9 @@ import org.bukkit.scheduler.BukkitTask;
  * ({@link net.ucucraft.auth.api.AuthApi}).
  */
 public final class AuthPlugin extends JavaPlugin implements Listener, Host {
+    /** Plugin message channel the game server tells the proxy on that it still runs. */
+    public static final String ALIVE = "ucucraft:alive";
+
     private AuthCore core;
     private Limbo limbo;
     private BukkitTask ticker;
@@ -72,6 +75,12 @@ public final class AuthPlugin extends JavaPlugin implements Listener, Host {
         getServer().getServicesManager().register(net.ucucraft.auth.api.AuthApi.class, new Api(backendAccounts), this, ServicePriority.Normal);
         ticker = Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::refreshBackend, 20 * 30, 20 * 30);
         getLogger().info("Behind the proxy: logins happen there; reading accounts from " + backendFile);
+        // A sign of life from the main thread through every player's connection: when it stops, the
+        // proxy takes the players back to the lobby before their connections time out.
+        getServer().getMessenger().registerOutgoingPluginChannel(this, ALIVE);
+        Bukkit.getScheduler().runTaskTimer(this, () -> {
+            for (Player p : Bukkit.getOnlinePlayers()) p.sendPluginMessage(this, ALIVE, new byte[0]);
+        }, 40, 40);
         if (c.bool("backend.spawns.enabled", true)) {
             Path parties = getDataFolder().toPath().resolve(c.string("backend.parties-file", "parties.json")).normalize();
             getServer().getPluginManager().registerEvents(new Spawns(this, parties,
@@ -193,6 +202,15 @@ public final class AuthPlugin extends JavaPlugin implements Listener, Host {
         if (p == null) return;
         var c = core.config();
         limbo.enter(p, c.bool("limbo.hide-inventory", true), c.bool("limbo.hide-location", true), waitingPlace(c.string("limbo.world", "")));
+        if (!c.bool("limbo.hide-location", true)) return;
+        // Someone who left the game riding is put back on their mount after the join event, and a rider
+        // is not teleported: take them off it and send them to the waiting place again.
+        Bukkit.getScheduler().runTask(this, () -> {
+            Location at = waitingPlace(c.string("limbo.world", ""));
+            if (at == null || !p.isOnline() || !waiting(p.getUniqueId()) || !p.isInsideVehicle()) return;
+            p.leaveVehicle();
+            p.teleport(at);
+        });
     }
 
     @Override

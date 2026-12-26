@@ -72,6 +72,18 @@ proxy:
   # Server names from velocity.toml.
   limbo: limbo
   game: game
+  # Several game servers to choose from: the lobby's compass opens a menu of them. Empty: only the
+  # one named above. All of them must run the lobby's Minecraft version and use the packs below.
+  # only: the players let in; leave it out for everybody.
+  servers: []
+  #  - server: main                # its name in velocity.toml
+  #    title: "<#c77dff>Main"
+  #    lore: ["<gray>The Sundered Sea"]
+  #    icon: nether_star
+  #    only: [SomePlayer]
+  # Where players go right after logging in, a name from servers; /lobby and the compass take them
+  # elsewhere. Those it isn't open to stay in the lobby. Empty: everyone stays until they use the compass.
+  auto-connect: ""
   # Kicks from the game server whose text (or translation key: Paper's stop sends
   # multiplayer.disconnect.server_shutdown) contains one of these send the player back to the limbo
   # to wait for it, like a crash does. Any other kick (a ban, /kick) disconnects the player.
@@ -124,7 +136,9 @@ proxy:
     prompt: ""
     # Each pack: fetch is where the proxy reads it to learn its hash (the game server's own pack
     # host, usually on localhost); url is where players download it, with {sha1} for the hash.
-    # Turn send-on-join off in the plugins that build these packs.
+    # Turn send-on-join off in the plugins that build these packs. List every pack the game server
+    # sends, or players sit through another loading screen after joining it. One the server still
+    # sends itself (Mobs' model-pack) is skipped by Velocity when its hash is the same as here.
     list: []
     #  - name: items
     #    fetch: "http://127.0.0.1:8101/pack.zip"

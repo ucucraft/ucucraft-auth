@@ -25,11 +25,16 @@ dependencies {
     compileOnly("com.velocitypowered:velocity-api:4.4.1")
     // Ships with Paper and Velocity: the config and language files on both.
     compileOnly("org.yaml:snakeyaml:2.4")
+    // Ships with Velocity (4.2.22 in Velocity 4.4.1): the packs are served from the proxy's own port.
+    compileOnly("io.netty:netty-transport:4.2.22.Final")
+    compileOnly("io.netty:netty-buffer:4.2.22.Final")
     testImplementation("io.papermc.paper:paper-api:26.4.1.build.90-beta")
     testImplementation("com.google.code.gson:gson:2.11.0")
     testImplementation("org.apache.logging.log4j:log4j-core:2.26.1")
     testImplementation("com.velocitypowered:velocity-api:4.4.1")
     testImplementation("org.yaml:snakeyaml:2.4")
+    testImplementation("io.netty:netty-transport:4.2.22.Final")
+    testImplementation("io.netty:netty-buffer:4.2.22.Final")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     // Only for HubPlan, which has no Minestom types.

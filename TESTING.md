@@ -13,6 +13,16 @@ A mineflayer 26.1 bot joining a Paper 26.4 server through ViaVersion and ViaBack
 
 ## To test
 
+### Choosing between main and the test server
+
+**Kind:** Needs testing · **Environment:** the live lobby
+
+- [ ] The compass opens the menu, and both servers let a player in who may enter them
+- [ ] Main shows as closed to everybody not under `only`
+- [ ] After login a player goes straight to `proxy.auto-connect`; one it is closed to stays in the lobby
+- [ ] The resource packs load once, in the lobby, and not again on joining either server
+- [ ] `/lobby` leads back to the lobby, and the compass on to the other server
+
 ### Passing Telegram updates on to Tickets · #10
 
 **Kind:** Needs testing · **Environment:** the live lobby with `telegram.forward` set

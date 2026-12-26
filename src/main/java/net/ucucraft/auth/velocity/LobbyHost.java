@@ -13,7 +13,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.logging.Level;
 import net.ucucraft.auth.Conf;
 
@@ -25,9 +26,9 @@ import net.ucucraft.auth.Conf;
  */
 public final class LobbyHost {
     /** The messages the lobby shows, under hub. in the language files. */
-    public static final List<String> TEXTS = List.of("title", "subtitle", "spear", "spear-lore", "wind", "wind-lore", "compass", "compass-lore",
+    public static final List<String> TEXTS = List.of("title", "subtitle", "spear", "spear-lore", "wind", "wind-lore", "compass", "compass-lore", "menu", "menu-go", "menu-closed",
         "classic-sign", "wind-sign", "finish-sign", "classic-start", "wind-start", "checkpoint", "finish", "finish-best",
-        "classic-record", "wind-record", "run-left", "run-toys");
+        "classic-record", "wind-record", "classic-board", "wind-board", "board-empty", "board-line-1", "board-line-2", "board-line-3", "board-line", "run-left", "run-toys");
 
     private final ProxyAuth plugin;
     private AutoCloseable running;
@@ -51,6 +52,7 @@ public final class LobbyHost {
             s.put("host", c.string("proxy.lobby.host", "127.0.0.1"));
             s.put("port", c.integer("proxy.lobby.port", 30066));
             s.put("world", plugin.dataDir().resolve(c.string("proxy.lobby.world", "lobby-world")).toString());
+            s.put("records", plugin.dataDir().resolve("parkour-times.properties").toString());
             s.put("brand", c.string("server-name", "UCUCraft"));
             for (String key : List.of("spawn-x", "spawn-y", "spawn-z", "spawn-yaw", "spawn-spread", "floor", "time")) {
                 if (c.get("proxy.lobby." + key) instanceof Number n) s.put(key, n);
@@ -58,7 +60,8 @@ public final class LobbyHost {
             Map<String, String> texts = new LinkedHashMap<>();
             for (String key : TEXTS) texts.put(key, plugin.lang().raw("hub." + key));
             s.put("texts", texts);
-            s.put("play", (Consumer<UUID>) plugin::play);
+            s.put("play", (BiConsumer<UUID, String>) plugin::play);
+            s.put("menu", (Function<UUID, List<Map<String, Object>>>) plugin::menu);
             loader = new URLClassLoader("ucucraft-lobby", unpack(), ClassLoader.getPlatformClassLoader());
             Thread thread = Thread.currentThread();
             ClassLoader before = thread.getContextClassLoader();

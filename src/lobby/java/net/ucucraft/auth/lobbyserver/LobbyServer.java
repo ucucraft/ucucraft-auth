@@ -21,9 +21,11 @@ import net.minestom.server.world.clock.WorldClock;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.logging.Logger;
 
 /**
@@ -43,7 +45,8 @@ public final class LobbyServer {
      * Starts the lobby. Settings: host, port, secret (Velocity's forwarding secret), world (a folder
      * with region/ to load instead of the built-in End hub), spawn-x, spawn-y, spawn-z, spawn-yaw,
      * spawn-spread (players land at random within this many blocks of the spawn), floor (players below it go back to spawn), time (fixed time of day, custom worlds only), brand,
-     * texts (the hub.* messages by key) and play (a Consumer of the UUID of a player who used the compass).
+     * records (the file for the parkour times), texts (the hub.* messages by key), menu (a Function from a player's UUID to the servers on offer:
+     * maps with id, title, lore, icon and open) and play (a BiConsumer of the UUID and the chosen id).
      * Returns what stops it.
      */
     @SuppressWarnings("removal") // AnvilLoader(Path): its replacement needs the dimension key, the overworld here.
@@ -74,10 +77,16 @@ public final class LobbyServer {
         double spread = num(settings, "spawn-spread", custom ? 0 : 2.5);
 
         @SuppressWarnings("unchecked")
-        Consumer<UUID> play = settings.get("play") instanceof Consumer<?> c ? (Consumer<UUID>) c : id -> {};
+        BiConsumer<UUID, String> play = settings.get("play") instanceof BiConsumer<?, ?> c ? (BiConsumer<UUID, String>) c : (id, chosen) -> {};
+        @SuppressWarnings("unchecked")
+        Function<UUID, List<Map<String, Object>>> menu = settings.get("menu") instanceof Function<?, ?> f
+                ? (Function<UUID, List<Map<String, Object>>>) f : id -> List.of();
+        ServerMenu servers = new ServerMenu(texts, menu, play);
         Motion motion = new Motion();
-        Parkour parkour = new Parkour(plan, texts);
-        Toys toys = new Toys(texts, motion, parkour, play);
+        Records records = new Records(settings.get("records") == null ? null : Path.of(str(settings, "records", "")));
+        Boards boards = new Boards(texts, records);
+        Parkour parkour = new Parkour(plan, texts, records, boards);
+        Toys toys = new Toys(texts, motion, parkour, servers::open);
 
         GlobalEventHandler events = MinecraftServer.getGlobalEventHandler();
         events.addListener(AsyncPlayerConfigurationEvent.class, e -> {
@@ -103,12 +112,14 @@ public final class LobbyServer {
             if (!custom) parkour.moved(p, to, e.isOnGround());
         });
         events.addListener(PlayerDisconnectEvent.class, e -> parkour.stop(e.getPlayer()));
+        servers.listen(events);
         toys.listen(events);
 
         int sx = (int) Math.floor(spawn.x()) >> 4, sz = (int) Math.floor(spawn.z()) >> 4;
         for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) world.loadChunk(sx + x, sz + z).join();
         if (!custom) {
             hub.decorate(world, texts);
+            boards.put(world, plan);
             MinecraftServer.getSchedulerManager().buildTask(() -> parkour.tick(world)).repeat(TaskSchedule.tick(10)).schedule();
         }
 

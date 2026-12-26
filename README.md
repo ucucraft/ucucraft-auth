@@ -41,8 +41,29 @@ Setting it up:
            fetch: "http://127.0.0.1:8102/pack.zip"
            url: "http://play.example.com:8102/{sha1}.zip"
    ```
-   Then turn off the game server's own sending: `resource-pack.send-on-join: false` in UcucraftItems and UcucraftWeather (Weather also `assume-loaded: true`), and the same for any other plugin that sends a pack. With `proxy.packs.required` (on by default) the download prompt says why the packs are needed. A player who declines is disconnected with Minecraft's own text, which a server can't change; one whose download fails is told to join again.
+   Then turn off the game server's own sending: `resource-pack.send-on-join: false` in UcucraftItems and UcucraftWeather (Weather also `assume-loaded: true`), and the same for any other plugin that sends a pack. A pack missing from the list loads after the player has joined, as a second loading screen. Mobs has no such switch: list its `model-pack` with the same file, and Velocity skips the copy the game server sends. With `proxy.packs.required` (on by default) the download prompt says why the packs are needed. A player who declines is disconnected with Minecraft's own text, which a server can't change; one whose download fails is told to join again.
 5. **Restarts**: kicks from the game server whose text or translation key contains one of `proxy.restart-kick-messages` count as a restart. Paper's stop sends `multiplayer.disconnect.server_shutdown`, which is in the list. Any other kick, such as a ban, disconnects the player with its reason. A crash counts as a restart too. A hung server does as well: the game server's copy of this plugin sends a sign of life every two seconds through its players, and after `proxy.hung-seconds` (15) without one the proxy moves them to the lobby until the server answers again. This needs the same version of the jar on both sides; 0 turns it off.
+
+### Several game servers
+
+List them under `proxy.servers`, each with its name from `velocity.toml`, and the compass opens a menu to choose from instead of going straight to `proxy.game`:
+
+```yaml
+proxy:
+  servers:
+    - server: main
+      title: "<#c77dff>Main"
+      lore: ["<gray>The Sundered Sea"]
+      icon: nether_star
+      only: [SomePlayer]      # leave it out to let everybody in
+    - server: game
+      title: "<#9be8ff>Test server"
+      icon: spyglass
+```
+
+`only` closes a server to everyone else: the menu shows it as closed, and neither a click nor `/server` gets through. Players return to the server they were on after a restart. One that refuses a player (its own whitelist, a ban, full) leaves them in the lobby with the reason, to pick another. All servers need the lobby's Minecraft version, the same forwarding secret, and the same plugin builds, because `proxy.packs.list` is shared. To change over while playing, use `/lobby` and the compass. `/auth reload` applies changes to the list.
+
+With `proxy.auto-connect: main`, players go on to that server as soon as they have logged in and loaded the packs. Anyone it isn't open to stays in the lobby with the compass.
 
 ### The End hub
 
@@ -51,7 +72,7 @@ The built-in lobby is a plaza on an End island, with the End's sky, obsidian spi
 - **Parkour** (east side): 44 sprint jumps up around the island. Using the spear or a wind charge ends the run.
 - **Wind Run** (west side): wide gaps for the spear and high ledges for wind charges.
 
-A run starts on leaving the first platform. The experience level counts the seconds, a fall goes back to the last checkpoint, and best times last until the proxy restarts.
+A run starts on leaving the first platform. The experience level counts the seconds, a fall goes back to the last checkpoint, and the ten best times of each course float over the plaza. Every player's best is kept in `parkour-times.properties` in the plugin folder.
 
 ### Opening a new world with parties
 
@@ -61,7 +82,7 @@ With `proxy.launch.wait` on, players who logged in stay in the lobby until an ad
 - `/party` lists your party, `/party leave` leaves it, and the leader can `/party kick <player>`.
 - Parties have no size limit. They close at the launch: after it, `/party` only shows who you started with.
 
-At `/lobby launch` everyone is sent in, a few every two seconds. On the game server (backend mode, `backend.parties-file` pointing at the proxy's `parties.json`), each party gets one random safe spot on land, at least `backend.spawns.min-distance` blocks from the others. Its members start a few blocks around it, and it is their respawn point until they sleep in a bed. Everyone else, and anyone who joins later, starts at a random spot of their own. Players who played on the world before the launch keep their place. `/lobby status` shows the parties, and `/lobby close` holds new players in the lobby again. Admins (`ucucraft.auth.admin.launch`, or `proxy.admins`) can go in before the launch.
+At `/lobby launch` everyone is sent in, a few every two seconds. On the game server (backend mode, `backend.parties-file` pointing at the proxy's `parties.json`), each party gets one random safe spot on land, at least `backend.spawns.min-distance` blocks from the others. Its members start a few blocks around it, and it is their respawn point until they sleep in a bed. Everyone else, and anyone who joins later, starts at a random spot of their own. Players who played on the world before the launch keep their place. `/lobby status` shows the parties (`/lobby` alone, or `/hub`, takes any player back to the lobby), and `/lobby close` holds new players in the lobby again. Admins (`ucucraft.auth.admin.launch`, or `proxy.admins`) can go in before the launch.
 
 Velocity has no permission defaults: everybody may use `/auth mode`, `ip`, `password` and `logout`, and the admin commands need a permissions plugin on the proxy (LuckPerms) or a name in `proxy.admins`. `/server game` is refused until the player has logged in and loaded the packs. Players who haven't logged in can't chat. When the game server refuses a player for good (whitelist, ban, full), they are disconnected with its reason instead of waiting. When the proxy itself restarts, players who were logged in get a session, so a linked account rejoins without logging in.
 

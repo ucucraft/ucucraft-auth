@@ -65,7 +65,7 @@ final class Hub implements Generator {
         e.setInstance(world, at);
     }
 
-    private static void sign(Instance world, Pos at, Component text, double scale) {
+    static Entity sign(Instance world, Pos at, Component text, double scale) {
         Entity e = new Entity(EntityType.TEXT_DISPLAY);
         e.setNoGravity(true);
         e.editEntityMeta(TextDisplayMeta.class, m -> {
@@ -77,5 +77,6 @@ final class Hub implements Generator {
             m.setBillboardRenderConstraints(AbstractDisplayMeta.BillboardConstraints.CENTER);
         });
         e.setInstance(world, at);
+        return e;
     }
 }

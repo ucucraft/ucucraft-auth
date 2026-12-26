@@ -1,6 +1,5 @@
 package net.ucucraft.auth.lobbyserver;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,7 +14,7 @@ import net.minestom.server.sound.SoundEvent;
 /**
  * Timed runs: stepping on a course's first pad starts one, its checkpoints are taken in order, and
  * a fall goes back to the last. The seconds show as the experience level, which leaves the action
- * bar to the proxy. Best times last until the proxy restarts.
+ * bar to the proxy. {@link Records} keeps the best times and {@link Boards} shows them.
  */
 final class Parkour {
 
@@ -35,13 +34,14 @@ final class Parkour {
     private final HubPlan plan;
     private final Texts texts;
     private final Map<UUID, Run> runs = new ConcurrentHashMap<>();
-    /** Best nanoseconds by course, then player. */
-    private final Map<String, Map<UUID, Long>> best = new HashMap<>();
+    private final Records records;
+    private final Boards boards;
 
-    Parkour(HubPlan plan, Texts texts) {
+    Parkour(HubPlan plan, Texts texts, Records records, Boards boards) {
         this.plan = plan;
         this.texts = texts;
-        for (HubPlan.Course c : plan.courses()) best.put(c.id(), new ConcurrentHashMap<>());
+        this.records = records;
+        this.boards = boards;
     }
 
     void moved(Player p, Pos to, boolean onGround) {
@@ -78,15 +78,15 @@ final class Parkour {
     }
 
     private void finish(Player p, Run run) {
-        long time = System.nanoTime() - run.started;
+        long time = (System.nanoTime() - run.started) / 1_000_000L;
         stop(p);
         sound(p, SoundEvent.ENTITY_PLAYER_LEVELUP, 1f);
-        var times = best.get(run.course.id());
-        long record = times.values().stream().min(Long::compare).orElse(Long.MAX_VALUE);
-        Long own = times.get(p.getUuid());
-        times.merge(p.getUuid(), time, Math::min);
-        p.sendMessage(texts.of(own == null || time < own ? "finish-best" : "finish", "time", clock(time), "best", clock(own == null ? time : Math.min(own, time))));
-        if (time < record) p.getInstance().sendMessage(texts.of(run.course.id() + "-record", "player", p.getUsername(), "time", clock(time)));
+        String course = run.course.id();
+        long record = records.top(course, 1).stream().mapToLong(Records.Time::millis).findFirst().orElse(Long.MAX_VALUE);
+        boolean better = records.add(course, p.getUuid(), p.getUsername(), time);
+        if (better) boards.update(course);
+        p.sendMessage(texts.of(better ? "finish-best" : "finish", "time", clock(time), "best", clock(records.of(course, p.getUuid()).millis())));
+        if (time < record) p.getInstance().sendMessage(texts.of(course + "-record", "player", p.getUsername(), "time", clock(time)));
     }
 
     /** The classic course is for jumping: a spear or wind charge ends the run there. */
@@ -118,8 +118,8 @@ final class Parkour {
         }
     }
 
-    static String clock(long nanos) {
-        long tenths = nanos / 100_000_000L;
+    static String clock(long millis) {
+        long tenths = millis / 100;
         return String.format(Locale.ROOT, "%d:%02d.%d", tenths / 600, tenths / 10 % 60, tenths % 10);
     }
 

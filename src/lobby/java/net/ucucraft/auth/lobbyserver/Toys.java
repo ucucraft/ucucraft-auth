@@ -76,11 +76,12 @@ final class Toys {
     private final ItemStack spear, wind, compass;
     private final Motion motion;
     private final Parkour parkour;
-    private final Consumer<UUID> play;
+    /** What the compass does. */
+    private final Consumer<Player> play;
     /** When each player may use each toy again, by "slot uuid". */
     private final Map<String, Long> ready = new ConcurrentHashMap<>();
 
-    Toys(Texts texts, Motion motion, Parkour parkour, Consumer<UUID> play) {
+    Toys(Texts texts, Motion motion, Parkour parkour, Consumer<Player> play) {
         this.motion = motion;
         this.parkour = parkour;
         this.play = play;
@@ -164,7 +165,7 @@ final class Toys {
             Material m = e.getItemStack().material();
             if (m == Material.COMPASS) {
                 e.setCancelled(true);
-                if (ready(e, COMPASS, COMPASS_MILLIS)) play.accept(e.getPlayer().getUuid());
+                if (ready(e, COMPASS, COMPASS_MILLIS)) play.accept(e.getPlayer());
             } else if (m == Material.WIND_CHARGE) {
                 e.setCancelled(true);
                 if (ready(e, WIND, WIND_MILLIS)) blow(e.getPlayer());

@@ -30,6 +30,7 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ScheduledExecutorService;
@@ -104,7 +105,7 @@ public final class ProxyAuth implements Host {
         commands.register(commands.metaBuilder("login").aliases("l").plugin(this).build(), new Cmd("login"));
         commands.register(commands.metaBuilder("register").aliases("reg").plugin(this).build(), new Cmd("register"));
         commands.register(commands.metaBuilder("party").plugin(this).build(), new PartyCmd());
-        commands.register(commands.metaBuilder("lobby").plugin(this).build(), new LobbyCmd());
+        commands.register(commands.metaBuilder("lobby").aliases("hub").plugin(this).build(), new LobbyCmd());
     }
 
     /** Applies the proxy part of config.yml; again after /auth reload. */
@@ -289,13 +290,20 @@ public final class ProxyAuth implements Host {
     }
 
     /** The player used the lobby's compass. Any thread. */
-    void play(UUID player) {
+    void play(UUID player, String server) {
         later(() -> {
             Who who = player(player);
             if (who == null) return;
             if (core.waiting(player)) core.remind(who);
-            else router.play(player);
+            else router.play(player, server);
         });
+    }
+
+    /** The lobby's menu for this player, in JDK types: each server's id, title, lore, icon and whether it is open to them. Any thread. */
+    List<Map<String, Object>> menu(UUID player) {
+        String name = proxy.getPlayer(player).map(Player::getUsername).orElse("");
+        return router.destinations().stream().map(d -> Map.<String, Object>of("id", d.server(), "title", d.title(),
+            "lore", d.lore(), "icon", d.icon(), "open", d.admits(name))).toList();
     }
 
     ProxyServer proxy() {
@@ -364,7 +372,9 @@ public final class ProxyAuth implements Host {
         public void execute(Invocation invocation) {
             Sender sender = sender(invocation.source());
             String[] args = invocation.arguments();
-            later(() -> parties.lobby(sender, args));
+            // On its own it is everybody's way back to the lobby; the subcommands are for admins.
+            if (args.length == 0 && invocation.source() instanceof Player p) later(() -> router.toLobby(p));
+            else later(() -> parties.lobby(sender, args));
         }
 
         @Override

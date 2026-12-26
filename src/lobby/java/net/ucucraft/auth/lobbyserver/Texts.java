@@ -17,6 +17,11 @@ record Texts(Map<?, ?> raw) {
         return MiniMessage.miniMessage().deserialize(text == null ? key : text.toString(), tags.build());
     }
 
+    /** A line of an item's name or lore that comes from the settings instead of the language file. */
+    static Component line(String text) {
+        return MiniMessage.miniMessage().deserialize(text).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
+    }
+
     /** For item names and lore, which the client shows in italics unless told not to. */
     Component item(String key) {
         return of(key).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);

@@ -13,7 +13,7 @@ A mineflayer 26.1 bot joining a Paper 26.4 server through ViaVersion and ViaBack
 
 ## To test
 
-### Passing Telegram updates on to Tickets
+### Passing Telegram updates on to Tickets · #10
 
 **Kind:** Needs testing · **Environment:** the live lobby with `telegram.forward` set
 
@@ -99,7 +99,7 @@ Checked so far on a Mac with two vanilla 26.4 clients, a scratch game server, It
 - [ ] The lobby built for 26.4.1 against a 26.4.1 client and game server (only the 26.4 build was tried)
 - [ ] Paper on its own (no proxy) still registers, logs in, hides the inventory and gives it back: since the login code moved into AuthCore only the unit tests have run there
 
-### The End hub with a real client
+### The End hub with a real client · #11
 
 **Kind:** Needs testing · **Environment:** real 26.4 client on the lobby (headless bots can't move or aim)
 

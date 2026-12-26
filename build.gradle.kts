@@ -17,7 +17,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:26.4.build.61-alpha")
+    compileOnly("io.papermc.paper:paper-api:26.4.1.build.90-beta")
     // Both ship with Paper: Gson for the account file and Telegram JSON, log4j to keep passwords out of the console log.
     compileOnly("com.google.code.gson:gson:2.11.0")
     compileOnly("org.apache.logging.log4j:log4j-core:2.26.1")
@@ -25,7 +25,7 @@ dependencies {
     compileOnly("com.velocitypowered:velocity-api:4.4.1")
     // Ships with Paper and Velocity: the config and language files on both.
     compileOnly("org.yaml:snakeyaml:2.4")
-    testImplementation("io.papermc.paper:paper-api:26.4.build.61-alpha")
+    testImplementation("io.papermc.paper:paper-api:26.4.1.build.90-beta")
     testImplementation("com.google.code.gson:gson:2.11.0")
     testImplementation("org.apache.logging.log4j:log4j-core:2.26.1")
     testImplementation("com.velocitypowered:velocity-api:4.4.1")
@@ -86,6 +86,6 @@ tasks {
         useJUnitPlatform()
     }
     runServer {
-        minecraftVersion("26.4")
+        minecraftVersion("26.4.1")
     }
 }

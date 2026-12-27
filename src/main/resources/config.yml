@@ -89,6 +89,17 @@ proxy:
   # Where players go right after logging in, a name from servers; /lobby and the compass take them
   # elsewhere. Those it isn't open to stay in the lobby. Empty: everyone stays until they use the compass.
   auto-connect: ""
+  # Places to start from: before a player's first visit to a game server the lobby asks which one, and
+  # tells that server the id. The coordinates are there, in Utils' config.yml (spawn-choice.places),
+  # under the same ids. No places: nobody is asked. Up to nine; needs the built-in lobby.
+  starts:
+    # Change it when the worlds start over, and everyone is asked again.
+    season: 1
+    places: []
+    #  - id: heartland
+    #    title: "<yellow>Heartland"
+    #    lore: ["<gray>Meadows in the middle of the map", "<dark_gray>X <white>389</white>  Z <white>-478"]
+    #    icon: wheat
   # Kicks from the game server whose text (or translation key: Paper's stop sends
   # multiplayer.disconnect.server_shutdown) contains one of these send the player back to the limbo
   # to wait for it, like a crash does. Any other kick (a ban, /kick) disconnects the player.

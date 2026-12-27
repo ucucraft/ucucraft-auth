@@ -4,6 +4,7 @@ import com.velocitypowered.api.event.player.KickedFromServerEvent;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,6 +31,9 @@ final class Router {
     private final AuthCore core;
     private final Packs packs;
     private final Parties parties;
+    private final Starts starts;
+    /** Players choosing where they start, and the game server they are on their way to. */
+    private final Map<UUID, String> asking = new HashMap<>();
     /** Players the router has let through, and to which game server. Read on Velocity's event threads. */
     private final Map<UUID, String> admitted = new ConcurrentHashMap<>();
     /** Logged in and waiting to join a game server, in order. */
@@ -56,11 +60,12 @@ final class Router {
     private boolean packsStale = true;
     private long packsRead;
 
-    Router(ProxyAuth plugin, AuthCore core, Packs packs, Parties parties) {
+    Router(ProxyAuth plugin, AuthCore core, Packs packs, Parties parties, Starts starts) {
         this.plugin = plugin;
         this.core = core;
         this.packs = packs;
         this.parties = parties;
+        this.starts = starts;
     }
 
     void configure(Conf c) {
@@ -109,7 +114,7 @@ final class Router {
     void loggedIn(UUID player) {
         Optional<Player> found = plugin.proxy().getPlayer(player);
         if (found.isPresent() && !auto.isEmpty() && destination(auto).orElseThrow().admits(found.get().getUsername())) {
-            if (parties.open(found.get())) found.get().sendMessage(core.lang().prefixed("proxy.auto"));
+            if (parties.open(found.get()) && !mustChoose(player, auto)) found.get().sendMessage(core.lang().prefixed("proxy.auto"));
             play(player, auto);
             return;
         }
@@ -137,6 +142,14 @@ final class Router {
         }
         String target = to.get().server();
         if (target.equals(queue.get(player))) return;
+        if (parties.open(found.get()) && mustChoose(player, target)) {
+            queue.remove(player);
+            asking.put(player, target);
+            plugin.offerStarts(player);
+            // After "logged in", which comes once this returns.
+            plugin.later(() -> found.get().sendMessage(core.lang().prefixed("proxy.choose-start")));
+            return;
+        }
         // Waiting for another server: change over.
         queue.remove(player);
         if (parties.open(found.get())) {
@@ -148,6 +161,26 @@ final class Router {
             // A long wait until the launch: load the packs now.
             packs.offer(found.get(), () -> enqueue(player, target));
         }
+    }
+
+    /** Their first visit to this game server, with places to start from and a lobby to choose in. */
+    private boolean mustChoose(UUID player, String server) {
+        return !starts.places().isEmpty() && plugin.canOfferStarts() && starts.of(player, server) == null;
+    }
+
+    /** The player picked a place in the lobby: remember it and go on to the server they were heading for. */
+    void start(UUID player, String place) {
+        if (!starts.known(place)) return;
+        String server = asking.remove(player);
+        if (server == null) return;
+        starts.choose(player, server, place);
+        play(player, server);
+    }
+
+    /** What the player chose for the game server they are on now, or null. */
+    String startOf(Player p) {
+        String server = on(p);
+        return destination(server).isEmpty() ? null : starts.of(p.getUniqueId(), server);
     }
 
     private void enqueue(UUID player, String server) {
@@ -178,6 +211,7 @@ final class Router {
     }
 
     void quit(UUID player) {
+        asking.remove(player);
         queue.remove(player);
         connecting.remove(player);
         admitted.remove(player);

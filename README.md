@@ -77,6 +77,10 @@ proxy:
 
 With `proxy.auto-connect: main`, players go on to that server as soon as they have logged in and loaded the packs. Anyone it isn't open to stays in the lobby with the compass.
 
+### Choosing where to start
+
+With places under `proxy.starts.places`, the lobby shows a menu of them before a player's first visit to each game server, whether they got there by `auto-connect` or the compass. Closing it leaves them in the lobby, and the compass brings it back. The choice is kept in `starts.properties` and sent to the game server on the `ucucraft:start` channel, where [Utils](https://github.com/ucucraft/ucucraft-utils) (`spawn-choice`) puts the player at the place with that id. The ids must match Utils' own; a player who arrives without a choice gets the same menu there. Change `proxy.starts.season` when the worlds start over, and everyone is asked again.
+
 ### The End hub
 
 The built-in lobby is a plaza on an End island, with the End's sky, obsidian spires and floating signs. Everyone holds an unbreakable spear with Lunge III, wind charges that never run out (both push as in vanilla), and the compass. Players can rearrange these items, and the lobby remembers each player's layout until it restarts. Nobody takes damage, and a fall leads back to the plaza.

@@ -22,6 +22,7 @@ A mineflayer 26.1 bot joining a Paper 26.4 server through ViaVersion and ViaBack
 - [ ] After login a player goes straight to `proxy.auto-connect`; one it is closed to stays in the lobby
 - [ ] The resource packs load once, in the lobby, and not again on joining either server
 - [ ] `/lobby` leads back to the lobby, and the compass on to the other server
+- [ ] Before the first visit to a server the lobby asks where to start; the player arrives there, and is not asked on the next visit
 
 ### Passing Telegram updates on to Tickets · #10
 

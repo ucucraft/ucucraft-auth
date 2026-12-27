@@ -13,8 +13,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import net.ucucraft.auth.Conf;
 
@@ -26,12 +29,14 @@ import net.ucucraft.auth.Conf;
  */
 public final class LobbyHost {
     /** The messages the lobby shows, under hub. in the language files. */
-    public static final List<String> TEXTS = List.of("title", "subtitle", "spear", "spear-lore", "wind", "wind-lore", "compass", "compass-lore", "menu", "menu-go", "menu-closed",
+    public static final List<String> TEXTS = List.of("title", "subtitle", "spear", "spear-lore", "wind", "wind-lore", "compass", "compass-lore", "menu", "menu-go", "menu-closed", "start-menu", "start-go",
         "classic-sign", "wind-sign", "finish-sign", "classic-start", "wind-start", "checkpoint", "finish", "finish-best",
         "classic-record", "wind-record", "classic-board", "wind-board", "board-empty", "board-line-1", "board-line-2", "board-line-3", "board-line", "run-left", "run-toys");
 
     private final ProxyAuth plugin;
-    private AutoCloseable running;
+    private volatile AutoCloseable running;
+    /** Opens the menu of starting places for a player; the lobby puts it here when it starts. */
+    private final Map<String, Consumer<UUID>> hooks = new ConcurrentHashMap<>();
     private URLClassLoader loader;
 
     LobbyHost(ProxyAuth plugin) {
@@ -62,6 +67,9 @@ public final class LobbyHost {
             s.put("texts", texts);
             s.put("play", (BiConsumer<UUID, String>) plugin::play);
             s.put("menu", (Function<UUID, List<Map<String, Object>>>) plugin::menu);
+            s.put("starts", (Supplier<List<Map<String, Object>>>) plugin::starts);
+            s.put("start", (BiConsumer<UUID, String>) plugin::start);
+            s.put("hooks", hooks);
             loader = new URLClassLoader("ucucraft-lobby", unpack(), ClassLoader.getPlatformClassLoader());
             Thread thread = Thread.currentThread();
             ClassLoader before = thread.getContextClassLoader();
@@ -79,6 +87,16 @@ public final class LobbyHost {
         } catch (ReflectiveOperationException | IOException | RuntimeException e) {
             plugin.logger().log(Level.SEVERE, "The lobby could not start", e);
         }
+    }
+
+    boolean running() {
+        return running != null && hooks.containsKey("offer-starts");
+    }
+
+    /** Shows the player the starting places, now or as soon as they are in the lobby. */
+    void offerStarts(UUID player) {
+        Consumer<UUID> offer = hooks.get("offer-starts");
+        if (offer != null) offer.accept(player);
     }
 
     void stop() {

@@ -26,6 +26,7 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.ServerConnection;
 import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
@@ -64,7 +65,11 @@ public final class ProxyAuth implements Host {
     /** The same channel as AuthPlugin.ALIVE, whose class the proxy can't load. */
     private static final MinecraftChannelIdentifier ALIVE = MinecraftChannelIdentifier.from("ucucraft:alive");
 
+    /** Tells the game server's Utils which starting place a player chose in the lobby: its id in UTF-8. */
+    private static final MinecraftChannelIdentifier START = MinecraftChannelIdentifier.from("ucucraft:start");
+
     private Packs packs;
+    private Starts starts;
     private Router router;
     private Parties parties;
     private LobbyHost lobby;
@@ -91,11 +96,12 @@ public final class ProxyAuth implements Host {
             core.enable();
             packs = new Packs(this, core);
             parties = new Parties(this, core);
-            router = new Router(this, core, packs, parties);
+            starts = new Starts(dataDir.resolve("starts.properties"), logger::warning);
+            router = new Router(this, core, packs, parties, starts);
             lobby = new LobbyHost(this);
             settings();
         });
-        proxy.getChannelRegistrar().register(ALIVE);
+        proxy.getChannelRegistrar().register(ALIVE, START);
         // On this thread, before players can join: Minestom binds its port here.
         lobby.start(core.config());
         main.scheduleAtFixedRate(() -> call(core::tick), 1, 1, TimeUnit.SECONDS);
@@ -111,6 +117,7 @@ public final class ProxyAuth implements Host {
     /** Applies the proxy part of config.yml; again after /auth reload. */
     void settings() {
         router.configure(core.config());
+        starts.configure(core.config());
         packs.configure(core.config());
         parties.configure(core.config());
     }
@@ -170,7 +177,16 @@ public final class ProxyAuth implements Host {
     public void onConnected(ServerPostConnectEvent e) {
         UUID player = e.getPlayer().getUniqueId();
         boolean limbo = e.getPlayer().getCurrentServer().map(c -> c.getServer().equals(router.limbo().orElse(null))).orElse(false);
-        if (limbo) later(() -> packs.arrived(player));
+        if (limbo) {
+            later(() -> packs.arrived(player));
+            return;
+        }
+        Player p = e.getPlayer();
+        later(() -> {
+            String start = router.startOf(p);
+            // Sent on every visit: the game server only uses it for players who have not started yet.
+            if (start != null) p.getCurrentServer().ifPresent(c -> c.sendPluginMessage(START, start.getBytes(StandardCharsets.UTF_8)));
+        });
     }
 
     @Subscribe
@@ -178,9 +194,10 @@ public final class ProxyAuth implements Host {
         router.kicked(e);
     }
 
-    /** The game server's sign of life. Never passed on, whoever sent it. */
+    /** The game server's sign of life. Never passed on, whoever sent it; nor is a starting place a client made up. */
     @Subscribe
     public void onPluginMessage(PluginMessageEvent e) {
+        if (e.getIdentifier().equals(START)) e.setResult(PluginMessageEvent.ForwardResult.handled());
         if (!e.getIdentifier().equals(ALIVE)) return;
         e.setResult(PluginMessageEvent.ForwardResult.handled());
         if (e.getSource() instanceof ServerConnection server) router.alive(server.getPlayer().getUniqueId());
@@ -304,6 +321,25 @@ public final class ProxyAuth implements Host {
         String name = proxy.getPlayer(player).map(Player::getUsername).orElse("");
         return router.destinations().stream().map(d -> Map.<String, Object>of("id", d.server(), "title", d.title(),
             "lore", d.lore(), "icon", d.icon(), "open", d.admits(name))).toList();
+    }
+
+    /** The places to start from, in JDK types, for the lobby's menu. Any thread. */
+    List<Map<String, Object>> starts() {
+        return starts.places().stream().map(s -> Map.<String, Object>of("id", s.id(), "title", s.title(),
+            "lore", s.lore(), "icon", s.icon(), "open", true)).toList();
+    }
+
+    /** The player picked a starting place in the lobby. Any thread. */
+    void start(UUID player, String place) {
+        later(() -> router.start(player, place));
+    }
+
+    boolean canOfferStarts() {
+        return lobby != null && lobby.running();
+    }
+
+    void offerStarts(UUID player) {
+        lobby.offerStarts(player);
     }
 
     ProxyServer proxy() {

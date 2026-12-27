@@ -25,7 +25,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 
 /**
@@ -46,7 +48,9 @@ public final class LobbyServer {
      * with region/ to load instead of the built-in End hub), spawn-x, spawn-y, spawn-z, spawn-yaw,
      * spawn-spread (players land at random within this many blocks of the spawn), floor (players below it go back to spawn), time (fixed time of day, custom worlds only), brand,
      * records (the file for the parkour times), texts (the hub.* messages by key), menu (a Function from a player's UUID to the servers on offer:
-     * maps with id, title, lore, icon and open) and play (a BiConsumer of the UUID and the chosen id).
+     * maps with id, title, lore, icon and open) play (a BiConsumer of the UUID and the chosen id),
+     * starts (a Supplier of the places to start from, maps like menu's), start (a BiConsumer of the UUID and the chosen place) and
+     * hooks (a map the lobby puts offer-starts in, a Consumer of the UUID to show those places to).
      * Returns what stops it.
      */
     @SuppressWarnings("removal") // AnvilLoader(Path): its replacement needs the dimension key, the overworld here.
@@ -81,7 +85,17 @@ public final class LobbyServer {
         @SuppressWarnings("unchecked")
         Function<UUID, List<Map<String, Object>>> menu = settings.get("menu") instanceof Function<?, ?> f
                 ? (Function<UUID, List<Map<String, Object>>>) f : id -> List.of();
-        ServerMenu servers = new ServerMenu(texts, menu, play);
+        @SuppressWarnings("unchecked")
+        Supplier<List<Map<String, Object>>> places = settings.get("starts") instanceof Supplier<?> f
+                ? (Supplier<List<Map<String, Object>>>) f : List::of;
+        @SuppressWarnings("unchecked")
+        BiConsumer<UUID, String> start = settings.get("start") instanceof BiConsumer<?, ?> c ? (BiConsumer<UUID, String>) c : (id, chosen) -> {};
+        ServerMenu servers = new ServerMenu(texts, menu, play, places, start);
+        if (settings.get("hooks") instanceof Map<?, ?> hooks) {
+            @SuppressWarnings("unchecked")
+            Map<String, Consumer<UUID>> out = (Map<String, Consumer<UUID>>) hooks;
+            out.put("offer-starts", servers::offerStarts);
+        }
         Motion motion = new Motion();
         Records records = new Records(settings.get("records") == null ? null : Path.of(str(settings, "records", "")));
         Boards boards = new Boards(texts, records);

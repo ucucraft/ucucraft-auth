@@ -42,6 +42,17 @@ Setting it up:
            url: "http://play.example.com:8102/{sha1}.zip"
    ```
    Then turn off the game server's own sending: `resource-pack.send-on-join: false` in UcucraftItems and UcucraftWeather (Weather also `assume-loaded: true`), and the same for any other plugin that sends a pack. A pack missing from the list loads after the player has joined, as a second loading screen. Mobs has no such switch: list its `model-pack` with the same file, and Velocity skips the copy the game server sends. With `proxy.packs.required` (on by default) the download prompt says why the packs are needed. A player who declines is disconnected with Minecraft's own text, which a server can't change; one whose download fails is told to join again.
+
+   With `proxy.packs.host.enabled: true` the proxy serves the packs itself, from its own Minecraft port (it tells a web request from a player by the first bytes), so no extra port has to be open and the packs still load while every game server is down. `url` is then left out, and `fetch` may list several addresses, tried in order. The proxy keeps each pack in memory and in `plugins/ucucraft-auth/packs/`, reads that copy at startup, and keeps the copy when no address answers. Players download from the address they joined with, or from `proxy.packs.host.address` (`host:port`). Switching hosting on or off needs a proxy restart; `/auth reload` applies the rest:
+   ```yaml
+   proxy:
+     packs:
+       host:
+         enabled: true
+       list:
+         - name: items
+           fetch: ["http://main.example.com:25685/pack.zip", "http://test.example.com:8101/pack.zip"]
+   ```
 5. **Restarts**: kicks from the game server whose text or translation key contains one of `proxy.restart-kick-messages` count as a restart. Paper's stop sends `multiplayer.disconnect.server_shutdown`, which is in the list. Any other kick, such as a ban, disconnects the player with its reason. A crash counts as a restart too. A hung server does as well: the game server's copy of this plugin sends a sign of life every two seconds through its players, and after `proxy.hung-seconds` (15) without one the proxy moves them to the lobby until the server answers again. This needs the same version of the jar on both sides; 0 turns it off.
 
 ### Several game servers

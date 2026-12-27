@@ -139,6 +139,12 @@ proxy:
     # Turn send-on-join off in the plugins that build these packs. List every pack the game server
     # sends, or players sit through another loading screen after joining it. One the server still
     # sends itself (Mobs' model-pack) is skipped by Velocity when its hash is the same as here.
+    # Serve the packs from the proxy's own port instead (needs a proxy restart to switch): url is
+    # then left out, fetch may be a list tried in order, and a copy kept in packs/ is used while no
+    # address answers. address: host:port players download from; empty for the one they joined with.
+    host:
+      enabled: false
+      address: ""
     list: []
     #  - name: items
     #    fetch: "http://127.0.0.1:8101/pack.zip"

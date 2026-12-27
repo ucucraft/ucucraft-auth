@@ -131,6 +131,9 @@ proxy:
     # Players stay in the lobby after logging in until they use the compass in their hotbar. Off:
     # they go on to the game by themselves. After a game server restart they always return by themselves.
     compass: true
+    # Let players who have not logged in yet talk in the lobby, marked as such. What looks like a
+    # password is not shown.
+    guest-chat: true
     # A vanilla world folder (with region/) in this plugin's folder to use as the lobby. Missing: the
     # End hub around 0 0, with two parkour courses.
     world: "lobby-world"

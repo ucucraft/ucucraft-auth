@@ -83,6 +83,10 @@ With places under `proxy.starts.places`, the lobby shows a menu of them before a
 
 With `proxy.starts.map` on, the menu is a pixel map of the Sundered Sea and players click a region. Each place then lists its `slots` (0 to 44, rows of nine, the icon in the first), and `recommended: true` marks a place. The picture is in this jar and goes out as one more pack, so `proxy.packs.host` must be on. `tools/start_map.py` draws it from a Dynmap picture and prints the slots; run it again when the places move.
 
+### Talking before logging in
+
+Everyone in the lobby can chat, also players who have not logged in yet (`proxy.lobby.guest-chat`), so someone stuck at the login can ask for help. Their messages carry `[not logged in]`, since anybody can join with any name. A message that could hold a password (a long single word, letters mixed with digits, the login commands without their slash) is shown to nobody, and its sender is told why.
+
 ### The End hub
 
 The built-in lobby is a plaza on an End island, with the End's sky, obsidian spires and floating signs. Everyone holds an unbreakable spear with Lunge III, wind charges that never run out (both push as in vanilla), and the compass. Players can rearrange these items, and the lobby remembers each player's layout until it restarts. Nobody takes damage, and a fall leads back to the plaza.

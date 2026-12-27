@@ -159,6 +159,7 @@ public final class ProxyAuth implements Host {
             core.quit(who);
             router.quit(who.id());
             packs.quit(who.id());
+            guests.forget(who.id());
         });
     }
 
@@ -220,15 +221,37 @@ public final class ProxyAuth implements Host {
         later(() -> core.remind(who));
     }
 
-    /** Nobody chats before logging in: the lobby is shared, and a password typed into chat must not show. */
+    /**
+     * Before logging in players may talk in the lobby, marked as not logged in, since anybody can
+     * join with any name. A password typed into chat must not show ({@link GuestChat}).
+     */
     @Subscribe
     public void onChat(PlayerChatEvent e) {
         Player p = e.getPlayer();
         if (!core.waiting(p.getUniqueId())) return;
         e.setResult(PlayerChatEvent.ChatResult.denied());
         Who who = who(p);
-        later(() -> core.remind(who));
+        String text = GuestChat.clean(e.getMessage());
+        boolean inLobby = p.getCurrentServer().map(c -> c.getServer().equals(router.limbo().orElse(null))).orElse(false);
+        if (!inLobby || !core.config().bool("proxy.lobby.guest-chat", true)) {
+            later(() -> core.remind(who));
+            return;
+        }
+        switch (guests.check(p.getUniqueId(), text, System.currentTimeMillis())) {
+            case SHOW -> {
+                logger.info("[lobby, not logged in] " + p.getUsername() + ": " + text);
+                Component line = core.lang().plain("proxy.guest-chat", "player", p.getUsername(), "message", text);
+                p.getCurrentServer().ifPresent(c -> c.getServer().getPlayersConnected().forEach(o -> o.sendMessage(line)));
+            }
+            case PASSWORD -> {
+                p.sendMessage(core.lang().prefixed("proxy.guest-chat-held"));
+                later(() -> core.remind(who));
+            }
+            case TOO_FAST -> p.sendMessage(core.lang().prefixed("proxy.guest-chat-fast"));
+        }
     }
+
+    private final GuestChat guests = new GuestChat();
 
     // ------------------------------------------------------------------ Host
 

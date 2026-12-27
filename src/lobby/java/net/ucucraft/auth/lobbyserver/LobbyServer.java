@@ -49,7 +49,8 @@ public final class LobbyServer {
      * spawn-spread (players land at random within this many blocks of the spawn), floor (players below it go back to spawn), time (fixed time of day, custom worlds only), brand,
      * records (the file for the parkour times), texts (the hub.* messages by key), menu (a Function from a player's UUID to the servers on offer:
      * maps with id, title, lore, icon and open) play (a BiConsumer of the UUID and the chosen id),
-     * starts (a Supplier of the places to start from, maps like menu's), start (a BiConsumer of the UUID and the chosen place) and
+     * starts (a Supplier of the places to start from, maps like menu's), start (a BiConsumer of the UUID and the chosen place, empty to stay where they were),
+     * may-keep (a Function from the UUID to whether they may) and
      * hooks (a map the lobby puts offer-starts in, a Consumer of the UUID to show those places to).
      * Returns what stops it.
      */
@@ -90,7 +91,9 @@ public final class LobbyServer {
                 ? (Supplier<List<Map<String, Object>>>) f : List::of;
         @SuppressWarnings("unchecked")
         BiConsumer<UUID, String> start = settings.get("start") instanceof BiConsumer<?, ?> c ? (BiConsumer<UUID, String>) c : (id, chosen) -> {};
-        ServerMenu servers = new ServerMenu(texts, menu, play, places, start);
+        @SuppressWarnings("unchecked")
+        Function<UUID, Boolean> mayKeep = settings.get("may-keep") instanceof Function<?, ?> f ? (Function<UUID, Boolean>) f : id -> false;
+        ServerMenu servers = new ServerMenu(texts, menu, play, places, start, mayKeep);
         if (settings.get("hooks") instanceof Map<?, ?> hooks) {
             @SuppressWarnings("unchecked")
             Map<String, Consumer<UUID>> out = (Map<String, Consumer<UUID>>) hooks;

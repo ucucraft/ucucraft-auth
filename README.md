@@ -79,7 +79,9 @@ With `proxy.auto-connect: main`, players go on to that server as soon as they ha
 
 ### Choosing where to start
 
-With places under `proxy.starts.places`, the lobby shows a menu of them before a player's first visit to each game server, whether they got there by `auto-connect` or the compass. Closing it leaves them in the lobby, and the compass brings it back. The choice is kept in `starts.properties` and sent to the game server on the `ucucraft:start` channel, where [Utils](https://github.com/ucucraft/ucucraft-utils) (`spawn-choice`) puts the player at the place with that id. The ids must match Utils' own; a player who arrives without a choice gets the same menu there. Change `proxy.starts.season` when the worlds start over, and everyone is asked again.
+With places under `proxy.starts.places`, the lobby shows a menu of them before a player's first visit to each game server, whether they got there by `auto-connect` or the compass. Closing it leaves them in the lobby, and the compass brings it back. The choice is kept in `starts.properties` and sent to the game server on the `ucucraft:start` channel, where [Utils](https://github.com/ucucraft/ucucraft-utils) (`spawn-choice`) puts the player at the place with that id. The ids must match Utils' own; a player who arrives without a choice gets the same menu there. Change `proxy.starts.season` and everyone is asked again: players who have started before can pick another place, or go back to where they were with the button under the places or by closing the menu. The game server moves a player at most once a season (needs Utils of the same date).
+
+With `proxy.starts.map` on, the menu is a pixel map of the Sundered Sea and players click a region. Each place then lists its `slots` (0 to 44, rows of nine, the icon in the first), and `recommended: true` marks a place. The picture is in this jar and goes out as one more pack, so `proxy.packs.host` must be on. `tools/start_map.py` draws it from a Dynmap picture and prints the slots; run it again when the places move.
 
 ### The End hub
 

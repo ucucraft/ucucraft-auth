@@ -144,10 +144,9 @@ final class Router {
         if (target.equals(queue.get(player))) return;
         if (parties.open(found.get()) && mustChoose(player, target)) {
             queue.remove(player);
-            asking.put(player, target);
-            plugin.offerStarts(player);
-            // After "logged in", which comes once this returns.
-            plugin.later(() -> found.get().sendMessage(core.lang().prefixed("proxy.choose-start")));
+            // The menu's map is in a pack of its own, so the packs come first.
+            if (starts.map()) packs.offer(found.get(), () -> ask(player, target));
+            else ask(player, target);
             return;
         }
         // Waiting for another server: change over.
@@ -163,17 +162,31 @@ final class Router {
         }
     }
 
-    /** Their first visit to this game server, with places to start from and a lobby to choose in. */
-    private boolean mustChoose(UUID player, String server) {
-        return !starts.places().isEmpty() && plugin.canOfferStarts() && starts.of(player, server) == null;
+    private void ask(UUID player, String server) {
+        Optional<Player> found = plugin.proxy().getPlayer(player);
+        if (found.isEmpty() || !on(found.get()).equals(limboName)) return;
+        boolean returning = starts.returning(player, server);
+        asking.put(player, server);
+        plugin.offerStarts(player, returning);
+        // After "logged in", which comes once this returns.
+        plugin.later(() -> found.get().sendMessage(core.lang().prefixed(returning ? "proxy.choose-again" : "proxy.choose-start")));
     }
 
-    /** The player picked a place in the lobby: remember it and go on to the server they were heading for. */
+    /** Their first visit to this game server, with places to start from and a lobby to choose in. */
+    private boolean mustChoose(UUID player, String server) {
+        return !starts.places().isEmpty() && plugin.canOfferStarts() && !starts.decided(player, server);
+    }
+
+    /**
+     * The player picked a place in the lobby, or with an empty one to stay where they were: remember it
+     * and go on to the server they were heading for.
+     */
     void start(UUID player, String place) {
-        if (!starts.known(place)) return;
-        String server = asking.remove(player);
-        if (server == null) return;
-        starts.choose(player, server, place);
+        String server = asking.get(player);
+        if (server == null || (place.isEmpty() ? !starts.returning(player, server) : !starts.known(place))) return;
+        asking.remove(player);
+        if (place.isEmpty()) starts.keep(player, server);
+        else starts.choose(player, server, place);
         play(player, server);
     }
 

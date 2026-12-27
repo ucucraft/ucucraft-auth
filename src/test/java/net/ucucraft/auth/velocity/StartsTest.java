@@ -42,4 +42,34 @@ class StartsTest {
         assertEquals(1, starts("1", "north", "north", "").places().size());
         assertEquals(2, warnings.size());
     }
+
+    @Test
+    void whoHasStartedMayStayWhereTheyWere() {
+        UUID old = UUID.randomUUID(), fresh = UUID.randomUUID();
+        starts("1", "north").choose(old, "main", "north");
+        var next = starts("2", "north");
+        assertFalse(next.decided(old, "main"), "a new season asks again");
+        assertTrue(next.returning(old, "main"));
+        assertFalse(next.returning(old, "test"));
+        assertFalse(next.returning(fresh, "main"));
+        next.keep(old, "main");
+        assertTrue(starts("2", "north").decided(old, "main"));
+        assertNull(next.of(old, "main"), "the game server is told nothing");
+        assertFalse(starts("3", "north").decided(old, "main"));
+    }
+
+    @Test
+    void theMapNeedsARegionForEveryPlace() {
+        assertTrue(mapped(List.of(1, 2), List.of(3)));
+        assertFalse(mapped(List.of(1, 2), List.of()));
+        assertFalse(mapped(List.of(1, 2), List.of(2)), "shared slot");
+        assertFalse(mapped(List.of(45), List.of(3)), "under the map");
+    }
+
+    private boolean mapped(List<Integer> a, List<Integer> b) {
+        var s = new Starts(dir.resolve("starts.properties"), warnings::add);
+        s.configure(new Conf(Map.of("proxy", Map.of("starts", Map.of("map", true, "places",
+            List.of(Map.of("id", "a", "slots", a), Map.of("id", "b", "slots", b))))), Map.of()));
+        return s.map();
+    }
 }

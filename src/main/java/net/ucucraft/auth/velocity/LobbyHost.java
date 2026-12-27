@@ -29,7 +29,7 @@ import net.ucucraft.auth.Conf;
  */
 public final class LobbyHost {
     /** The messages the lobby shows, under hub. in the language files. */
-    public static final List<String> TEXTS = List.of("title", "subtitle", "spear", "spear-lore", "wind", "wind-lore", "compass", "compass-lore", "menu", "menu-go", "menu-closed", "start-menu", "start-go",
+    public static final List<String> TEXTS = List.of("title", "subtitle", "spear", "spear-lore", "wind", "wind-lore", "compass", "compass-lore", "menu", "menu-go", "menu-closed", "start-menu", "start-go", "start-recommended", "start-keep", "start-keep-lore",
         "classic-sign", "wind-sign", "finish-sign", "classic-start", "wind-start", "checkpoint", "finish", "finish-best",
         "classic-record", "wind-record", "classic-board", "wind-board", "board-empty", "board-line-1", "board-line-2", "board-line-3", "board-line", "run-left", "run-toys");
 
@@ -69,6 +69,7 @@ public final class LobbyHost {
             s.put("menu", (Function<UUID, List<Map<String, Object>>>) plugin::menu);
             s.put("starts", (Supplier<List<Map<String, Object>>>) plugin::starts);
             s.put("start", (BiConsumer<UUID, String>) plugin::start);
+            s.put("may-keep", (Function<UUID, Boolean>) plugin::mayKeep);
             s.put("hooks", hooks);
             loader = new URLClassLoader("ucucraft-lobby", unpack(), ClassLoader.getPlatformClassLoader());
             Thread thread = Thread.currentThread();

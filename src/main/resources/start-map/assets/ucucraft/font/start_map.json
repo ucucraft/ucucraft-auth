@@ -1,0 +1,6 @@
+{
+  "providers": [
+    {"type": "bitmap", "file": "ucucraft:font/start_map.png", "ascent": -4, "height": 108, "chars": ["\ue000"]},
+    {"type": "space", "advances": {"\ue001": -1, "\ue002": -162}}
+  ]
+}

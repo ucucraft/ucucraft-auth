@@ -21,7 +21,12 @@ import net.ucucraft.auth.Conf;
  */
 final class Starts {
     /** Title and lore are MiniMessage; icon is an item id. */
-    record Place(String id, String title, List<String> lore, String icon) {}
+    record Place(String id, String title, List<String> lore, String icon, List<Integer> slots, boolean recommended) {}
+
+    /** Stands for a place when a returning player stays where they were. */
+    private static final String KEEP = "-";
+    /** The slots of the map in the menu: five rows of a chest. */
+    private static final int MAP_SLOTS = 45;
 
     private final Path file;
     private final Consumer<String> warn;
@@ -29,6 +34,7 @@ final class Starts {
     private final Properties chosen = new Properties();
     /** Read on the lobby's threads. */
     private volatile List<Place> places = List.of();
+    private volatile boolean map;
     private String season = "1";
 
     Starts(Path file, Consumer<String> warn) {
@@ -54,9 +60,33 @@ final class Starts {
             List<String> lore = m.get("lore") instanceof List<?> l ? l.stream().map(String::valueOf).toList()
                 : m.get("lore") == null ? List.of() : List.of(String.valueOf(m.get("lore")));
             out.add(new Place(id, m.get("title") == null ? id : String.valueOf(m.get("title")), lore,
-                m.get("icon") == null ? "grass_block" : String.valueOf(m.get("icon"))));
+                m.get("icon") == null ? "grass_block" : String.valueOf(m.get("icon")), slots(id, m.get("slots")),
+                Boolean.TRUE.equals(m.get("recommended"))));
         }
+        boolean wanted = c.bool("proxy.starts.map", false) && !out.isEmpty();
+        var all = out.stream().flatMap(p -> p.slots().stream()).toList();
+        map = wanted && out.stream().noneMatch(p -> p.slots().isEmpty()) && all.stream().distinct().count() == all.size();
+        if (wanted && !map) warn.accept("proxy.starts.map needs slots for every place, none of them shared; the menu goes without the map.");
         places = List.copyOf(out);
+    }
+
+    private List<Integer> slots(String id, Object raw) {
+        if (!(raw instanceof List<?> l)) return List.of();
+        var out = new ArrayList<Integer>();
+        for (Object o : l) {
+            if (o instanceof Number n && n.intValue() >= 0 && n.intValue() < MAP_SLOTS) out.add(n.intValue());
+            else warn.accept("proxy.starts.places " + id + ": slots go from 0 to " + (MAP_SLOTS - 1) + ", not " + o + ".");
+        }
+        return List.copyOf(out);
+    }
+
+    /** Whether the menu is the picture of the world, with each place's slots its region. */
+    boolean map() {
+        return map;
+    }
+
+    String season() {
+        return season;
     }
 
     List<Place> places() {
@@ -71,6 +101,20 @@ final class Starts {
     String of(UUID player, String server) {
         String id = chosen.getProperty(key(player, server));
         return id != null && known(id) ? id : null;
+    }
+
+    /** Whether the player has nothing left to answer this season: a place, or staying where they were. */
+    boolean decided(UUID player, String server) {
+        return KEEP.equals(chosen.getProperty(key(player, server))) || of(player, server) != null;
+    }
+
+    /** Whether the player has started on this server before, so they have somewhere to go back to. */
+    boolean returning(UUID player, String server) {
+        return chosen.stringPropertyNames().stream().anyMatch(k -> k.endsWith("." + server + "." + player));
+    }
+
+    void keep(UUID player, String server) {
+        choose(player, server, KEEP);
     }
 
     void choose(UUID player, String server, String id) {

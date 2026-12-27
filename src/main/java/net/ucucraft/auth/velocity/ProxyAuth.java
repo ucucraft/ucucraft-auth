@@ -65,7 +65,7 @@ public final class ProxyAuth implements Host {
     /** The same channel as AuthPlugin.ALIVE, whose class the proxy can't load. */
     private static final MinecraftChannelIdentifier ALIVE = MinecraftChannelIdentifier.from("ucucraft:alive");
 
-    /** Tells the game server's Utils which starting place a player chose in the lobby: its id in UTF-8. */
+    /** Tells the game server's Utils which starting place a player chose in the lobby: its id and the season, a line each in UTF-8. */
     private static final MinecraftChannelIdentifier START = MinecraftChannelIdentifier.from("ucucraft:start");
 
     private Packs packs;
@@ -118,7 +118,7 @@ public final class ProxyAuth implements Host {
     void settings() {
         router.configure(core.config());
         starts.configure(core.config());
-        packs.configure(core.config());
+        packs.configure(core.config(), starts.map());
         parties.configure(core.config());
     }
 
@@ -184,8 +184,8 @@ public final class ProxyAuth implements Host {
         Player p = e.getPlayer();
         later(() -> {
             String start = router.startOf(p);
-            // Sent on every visit: the game server only uses it for players who have not started yet.
-            if (start != null) p.getCurrentServer().ifPresent(c -> c.sendPluginMessage(START, start.getBytes(StandardCharsets.UTF_8)));
+            // Sent on every visit, with the season: the game server uses it once a season.
+            if (start != null) p.getCurrentServer().ifPresent(c -> c.sendPluginMessage(START, (start + "\n" + starts.season()).getBytes(StandardCharsets.UTF_8)));
         });
     }
 
@@ -326,10 +326,18 @@ public final class ProxyAuth implements Host {
     /** The places to start from, in JDK types, for the lobby's menu. Any thread. */
     List<Map<String, Object>> starts() {
         return starts.places().stream().map(s -> Map.<String, Object>of("id", s.id(), "title", s.title(),
-            "lore", s.lore(), "icon", s.icon(), "open", true)).toList();
+            "lore", s.lore(), "icon", s.icon(), "open", true, "slots", starts.map() ? s.slots() : List.of(), "recommended", s.recommended())).toList();
     }
 
-    /** The player picked a starting place in the lobby. Any thread. */
+    /** Players the menu offers to go back to where they were. */
+    private final java.util.Set<UUID> returning = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Whether this player may stay where they were instead of choosing. Any thread. */
+    boolean mayKeep(UUID player) {
+        return returning.contains(player);
+    }
+
+    /** The player picked a starting place in the lobby, or none to stay where they were. Any thread. */
     void start(UUID player, String place) {
         later(() -> router.start(player, place));
     }
@@ -338,7 +346,9 @@ public final class ProxyAuth implements Host {
         return lobby != null && lobby.running();
     }
 
-    void offerStarts(UUID player) {
+    void offerStarts(UUID player, boolean mayKeep) {
+        if (mayKeep) returning.add(player);
+        else returning.remove(player);
         lobby.offerStarts(player);
     }
 

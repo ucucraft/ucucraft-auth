@@ -94,12 +94,18 @@ proxy:
   # under the same ids. No places: nobody is asked. Up to nine; needs the built-in lobby.
   starts:
     # Change it when the worlds start over, and everyone is asked again.
+    # Those who have started before may also go back to where they were (or just close the menu).
     season: 1
+    # Show the places on the picture of the Sundered Sea (tools/start_map.py). Every place then needs
+    # slots: its region on the map, 0 to 44 in rows of nine, the icon in the first. Needs packs.host.
+    map: false
     places: []
     #  - id: heartland
     #    title: "<yellow>Heartland"
     #    lore: ["<gray>Meadows in the middle of the map", "<dark_gray>X <white>389</white>  Z <white>-478"]
     #    icon: wheat
+    #    recommended: true
+    #    slots: [12, 13, 20, 21, 22]
   # Kicks from the game server whose text (or translation key: Paper's stop sends
   # multiplayer.disconnect.server_shutdown) contains one of these send the player back to the limbo
   # to wait for it, like a crash does. Any other kick (a ban, /kick) disconnects the player.

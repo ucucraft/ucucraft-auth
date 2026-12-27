@@ -11,11 +11,14 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.kyori.adventure.sound.Sound;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.minestom.server.component.DataComponents;
 import net.minestom.server.entity.Player;
 import net.minestom.server.event.Event;
 import net.minestom.server.event.EventNode;
+import net.minestom.server.event.inventory.InventoryCloseEvent;
 import net.minestom.server.event.inventory.InventoryPreClickEvent;
 import net.minestom.server.event.player.PlayerDisconnectEvent;
 import net.minestom.server.event.player.PlayerTickEvent;
@@ -35,9 +38,11 @@ final class ServerMenu {
     private static final class Window extends Inventory {
         private final Map<Integer, String> ids;
         private final boolean starts;
+        /** Closing it means staying where they were. */
+        private boolean keep;
 
-        Window(Component title, Map<Integer, String> ids, boolean starts) {
-            super(InventoryType.CHEST_3_ROW, title);
+        Window(InventoryType type, Component title, Map<Integer, String> ids, boolean starts) {
+            super(type, title);
             this.ids = ids;
             this.starts = starts;
         }
@@ -48,11 +53,17 @@ final class ServerMenu {
     private final BiConsumer<UUID, String> play;
     private final Supplier<List<Map<String, Object>>> places;
     private final BiConsumer<UUID, String> start;
+    private final Function<UUID, Boolean> mayKeep;
+    /** The middle of the bottom row, under the map; and the middle of the bottom row of the menu without it. */
+    private static final int KEEP_ON_MAP = 49, KEEP = 22;
+    /** The id behind the button to stay. */
+    private static final String STAY = "";
     /** Players to show the starting places to once they are in the world. */
     private final Set<UUID> waiting = ConcurrentHashMap.newKeySet();
 
     ServerMenu(Texts texts, Function<UUID, List<Map<String, Object>>> menu, BiConsumer<UUID, String> play,
-            Supplier<List<Map<String, Object>>> places, BiConsumer<UUID, String> start) {
+            Supplier<List<Map<String, Object>>> places, BiConsumer<UUID, String> start, Function<UUID, Boolean> mayKeep) {
+        this.mayKeep = mayKeep;
         this.texts = texts;
         this.menu = menu;
         this.play = play;
@@ -66,7 +77,7 @@ final class ServerMenu {
             play.accept(p.getUuid(), "");
             return;
         }
-        show(p, servers, false);
+        show(p, servers);
     }
 
     /** Shows the starting places now, or once the player is in the world. Any thread. */
@@ -74,12 +85,47 @@ final class ServerMenu {
         waiting.add(id);
     }
 
-    private void show(Player p, List<Map<String, Object>> entries, boolean starts) {
+    /** The places to start from: on the map when they have slots there, in a row otherwise. */
+    private void showStarts(Player p) {
+        List<Map<String, Object>> entries = places.get();
+        if (entries.isEmpty()) return;
+        boolean map = entries.stream().allMatch(e -> e.get("slots") instanceof List<?> l && !l.isEmpty());
+        boolean keep = Boolean.TRUE.equals(mayKeep.apply(p.getUuid()));
+        Map<Integer, String> ids = new HashMap<>();
+        Map<Integer, ItemStack> items = new HashMap<>();
+        int[] row = MenuSlots.of(entries.size());
+        for (int i = 0; i < (map ? entries.size() : row.length); i++) {
+            Map<String, Object> entry = entries.get(i);
+            ItemStack icon = icon(entry, true);
+            List<?> slots = map ? (List<?>) entry.get("slots") : List.of(row[i]);
+            for (int n = 0; n < slots.size(); n++) {
+                int slot = ((Number) slots.get(n)).intValue();
+                ids.put(slot, String.valueOf(entry.get("id")));
+                // The rest of the region answers the same, with the picture showing through.
+                items.put(slot, n == 0 ? icon : icon.with(DataComponents.ITEM_MODEL, "ucucraft:blank").with(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, false));
+            }
+        }
+        if (keep) {
+            int slot = map ? KEEP_ON_MAP : KEEP;
+            ids.put(slot, STAY);
+            items.put(slot, ItemStack.of(Material.RECOVERY_COMPASS).withCustomName(texts.item("start-keep")).withLore(texts.item("start-keep-lore")));
+        }
+        Component title = texts.of("start-menu");
+        if (map) title = Component.text().append(Component.text("\ue001\ue000\ue002", NamedTextColor.WHITE).font(MAP_FONT)).append(title).build();
+        Window window = new Window(map ? InventoryType.CHEST_6_ROW : InventoryType.CHEST_3_ROW, title, Map.copyOf(ids), true);
+        window.keep = keep;
+        items.forEach(window::setItemStack);
+        p.openInventory(window);
+    }
+
+    private static final Key MAP_FONT = Key.key("ucucraft", "start_map");
+
+    private void show(Player p, List<Map<String, Object>> entries) {
         int[] slots = MenuSlots.of(entries.size());
         Map<Integer, String> ids = new HashMap<>();
         for (int i = 0; i < slots.length; i++) ids.put(slots[i], String.valueOf(entries.get(i).get("id")));
-        Window window = new Window(texts.of(starts ? "start-menu" : "menu"), Map.copyOf(ids), starts);
-        for (int i = 0; i < slots.length; i++) window.setItemStack(slots[i], icon(entries.get(i), starts));
+        Window window = new Window(InventoryType.CHEST_3_ROW, texts.of("menu"), Map.copyOf(ids), false);
+        for (int i = 0; i < slots.length; i++) window.setItemStack(slots[i], icon(entries.get(i), false));
         p.openInventory(window);
     }
 
@@ -89,19 +135,27 @@ final class ServerMenu {
         List<Component> lore = new ArrayList<>();
         if (server.get("lore") instanceof List<?> lines) for (Object line : lines) lore.add(Texts.line(line.toString()));
         if (!lore.isEmpty()) lore.add(Component.empty());
+        boolean recommended = start && Boolean.TRUE.equals(server.get("recommended"));
+        if (recommended) lore.addFirst(texts.item("start-recommended"));
         lore.add(texts.item(start ? "start-go" : open ? "menu-go" : "menu-closed"));
         return ItemStack.of(material == null ? Material.COMPASS : material)
             .withCustomName(Texts.line(String.valueOf(server.get("title")))).withLore(lore)
-            .with(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, open && !start);
+            .with(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, start ? recommended : open);
     }
 
     void listen(EventNode<Event> events) {
         // A second in the world first: a menu sent with the spawn is lost behind the loading screen.
         events.addListener(PlayerTickEvent.class, e -> {
             Player p = e.getPlayer();
-            if (p.getAliveTicks() >= 20 && waiting.remove(p.getUuid())) show(p, places.get(), true);
+            if (p.getAliveTicks() >= 20 && waiting.remove(p.getUuid())) showStarts(p);
         });
         events.addListener(PlayerDisconnectEvent.class, e -> waiting.remove(e.getPlayer().getUuid()));
+        // Only the client's own closing: leaving the lobby closes menus too.
+        events.addListener(InventoryCloseEvent.class, e -> {
+            if (!(e.getInventory() instanceof Window window) || !window.keep || !e.isFromClient()) return;
+            window.keep = false;
+            start.accept(e.getPlayer().getUuid(), STAY);
+        });
         events.addListener(InventoryPreClickEvent.class, e -> {
             Player p = e.getPlayer();
             if (!(p.getOpenInventory() instanceof Window window)) return;
@@ -110,6 +164,7 @@ final class ServerMenu {
             String server = e.getInventory() == window ? window.ids.get(e.getSlot()) : null;
             if (server == null) return;
             if (window.starts) {
+                window.keep = false;
                 p.playSound(Sound.sound(SoundEvent.UI_BUTTON_CLICK, Sound.Source.MASTER, .6f, 1f));
                 p.closeInventory();
                 start.accept(p.getUuid(), server);

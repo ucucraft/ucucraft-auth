@@ -105,7 +105,8 @@ final class Packs {
         });
     }
 
-    void configure(Conf c) {
+    /** startMap: also the picture of the world for the menu of starting places, which is in this jar. */
+    void configure(Conf c, boolean startMap) {
         required = c.bool("proxy.packs.required", true);
         timeoutSeconds = Math.max(30, c.integer("proxy.packs.timeout-seconds", 180));
         String p = c.string("proxy.packs.prompt", "");
@@ -133,11 +134,42 @@ final class Packs {
             list.add(new Source(String.valueOf(name), UUID.nameUUIDFromBytes(("ucucraft-proxy-pack:" + name).getBytes(StandardCharsets.UTF_8)),
                 from, url == null ? null : String.valueOf(url)));
         }
+        byte[] map = startMap && hosting ? startMap() : null;
+        if (map != null) list.add(new Source(START_MAP, UUID.nameUUIDFromBytes(("ucucraft-proxy-pack:" + START_MAP).getBytes(StandardCharsets.UTF_8)), List.of(), null));
+        else if (startMap) plugin.logger().warning("The map of the starting places needs proxy.packs.host; players without its pack see an empty menu.");
         sources = List.copyOf(list);
         hashes.keySet().retainAll(sources.stream().map(Source::name).toList());
         if (hosting && !started) loadCopies();
+        if (map != null) {
+            String hash = sha1(map);
+            hashes.put(START_MAP, hash);
+            host.put(hash, map);
+        }
         started = true;
         refresh();
+    }
+
+    private static final String START_MAP = "start-map";
+
+    private byte[] startMap() {
+        var out = new java.io.ByteArrayOutputStream();
+        try (var zip = new java.util.zip.ZipOutputStream(out)) {
+            for (String file : List.of("pack.mcmeta", "assets/ucucraft/font/start_map.json", "assets/ucucraft/items/blank.json", "assets/ucucraft/textures/font/start_map.png")) {
+                try (var in = Packs.class.getResourceAsStream("/start-map/" + file)) {
+                    if (in == null) throw new IOException(file + " is missing from the jar");
+                    var entry = new java.util.zip.ZipEntry(file);
+                    // The same bytes, and so the same hash, on every start.
+                    entry.setTimeLocal(java.time.LocalDateTime.of(1980, 1, 1, 0, 0));
+                    zip.putNextEntry(entry);
+                    in.transferTo(zip);
+                    zip.closeEntry();
+                }
+            }
+        } catch (IOException e) {
+            plugin.logger().warning("Could not build the map of the starting places: " + e.getMessage());
+            return null;
+        }
+        return out.toByteArray();
     }
 
     private Path copy(String name) {
@@ -168,6 +200,7 @@ final class Packs {
     CompletableFuture<Void> refresh() {
         var all = new ArrayList<CompletableFuture<?>>();
         for (Source s : sources) {
+            if (s.fetch().isEmpty()) continue;
             var done = new CompletableFuture<Void>();
             all.add(done);
             fetch(s, 0, new ArrayList<>(), done);

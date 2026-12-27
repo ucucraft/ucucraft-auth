@@ -45,7 +45,7 @@ public final class LobbyServer {
 
     /**
      * Starts the lobby. Settings: host, port, secret (Velocity's forwarding secret), world (a folder
-     * with region/ to load instead of the built-in End hub), spawn-x, spawn-y, spawn-z, spawn-yaw,
+     * with region/ to load instead of the built-in hub), spawn-x, spawn-y, spawn-z, spawn-yaw,
      * spawn-spread (players land at random within this many blocks of the spawn), floor (players below it go back to spawn), time (fixed time of day, custom worlds only), brand,
      * records (the file for the parkour times), texts (the hub.* messages by key), menu (a Function from a player's UUID to the servers on offer:
      * maps with id, title, lore, icon and open) play (a BiConsumer of the UUID and the chosen id),
@@ -66,7 +66,7 @@ public final class LobbyServer {
         Path folder = Path.of(str(settings, "world", "lobby-world"));
         boolean custom = Files.isDirectory(folder.resolve("region"));
         InstanceContainer world = MinecraftServer.getInstanceManager()
-                .createInstanceContainer(custom ? DimensionType.OVERWORLD : DimensionType.THE_END);
+                .createInstanceContainer(custom ? DimensionType.OVERWORLD : Hub.dimension());
         world.setChunkSupplier(LightingChunk::new);
         HubPlan plan = new HubPlan();
         Hub hub = new Hub(plan);
@@ -143,6 +143,7 @@ public final class LobbyServer {
         });
         events.addListener(PlayerDisconnectEvent.class, e -> parkour.stop(e.getPlayer()));
         servers.listen(events);
+        new HealthTag(texts.of("health")).listen(events);
         toys.listen(events);
         // After the toys: they ask it who is fighting, also about someone on the way out.
         if (!custom) arena.listen(events);

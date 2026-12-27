@@ -213,7 +213,14 @@ public final class ProxyAuth implements Host {
 
     @Subscribe
     public void onCommand(CommandExecuteEvent e) {
-        if (!(e.getCommandSource() instanceof Player p) || !core.waiting(p.getUniqueId())) return;
+        if (!(e.getCommandSource() instanceof Player p)) return;
+        if (!core.waiting(p.getUniqueId())) {
+            // Once logged in, a bare /l is the game server's local chat (Utils); /l with a password stays here.
+            if (e.getCommand().strip().equalsIgnoreCase("l") && !p.getCurrentServer().map(c -> c.getServer().equals(router.limbo().orElse(null))).orElse(true)) {
+                e.setResult(CommandExecuteEvent.CommandResult.forwardToServer());
+            }
+            return;
+        }
         String root = e.getCommand().strip().split(" ", 2)[0].toLowerCase(Locale.ROOT);
         if (OPEN.contains(root)) return;
         e.setResult(CommandExecuteEvent.CommandResult.denied());

@@ -6,8 +6,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Where everything in the built-in hub stands: an End island with a plaza, obsidian spires around
- * it, two parkour courses and the sword arena, an ice island in the logo's colours. Only JDK types, so tests can check that every jump can be made.
+ * Where everything in the built-in hub stands, in the colours of the logo: snow and ice over black
+ * stone, with purple flowers. An island with a plaza, crystals of ice around it, the logo itself
+ * ahead of the spawn, two parkour courses and the sword arena. Only JDK types, so tests can check
+ * that every jump can be made.
  */
 final class HubPlan {
 
@@ -41,21 +43,21 @@ final class HubPlan {
     static final int TOP = 64;
     static final int RADIUS = 26;
     static final int PLAZA = 13;
-    static final int SPIRES = 6;
+    static final int LOGO_Z = -72;
 
     final Map<Cell, String> blocks = new HashMap<>();
-    final List<Cell> crystals = new ArrayList<>();
     final Course classic;
     final Course wind;
     final Arena arena;
 
     HubPlan() {
         island();
-        spires();
+        crystals();
+        logo();
         classic = classic();
         wind = wind();
-        build(classic, "minecraft:purpur_block", "minecraft:pearlescent_froglight");
-        build(wind, "minecraft:end_stone_bricks", "minecraft:verdant_froglight");
+        build(classic, "minecraft:light_blue_concrete", "minecraft:sea_lantern");
+        build(wind, "minecraft:amethyst_block", "minecraft:pearlescent_froglight[axis=y]");
         arena = arena();
     }
 
@@ -79,58 +81,116 @@ final class HubPlan {
                 double r = Math.hypot(x, z), edge = RADIUS + wobble(Math.atan2(z, x));
                 if (r > edge) continue;
                 double in = 1 - r / edge;
-                int depth = 2 + (int) (Math.sqrt(in) * 17 + Math.sin(x * 0.9) * Math.cos(z * 0.8) * 2.5 * in);
-                for (int y = TOP - depth; y < TOP; y++) set(x, y, z, "minecraft:end_stone");
+                int depth = 4 + (int) (Math.sqrt(in) * 11 + Math.sin(x * 0.9) * Math.cos(z * 0.8) * 2.5 * in);
+                // Snow over ice over black stone, as on the letters, and icicles below.
+                for (int y = 1; y <= depth; y++)
+                    set(x, TOP - y, z, y <= 2 ? SNOW : y <= 4 ? ICE : (x * 7 + y * 3 + z * 5) % 9 == 0 ? "minecraft:blackstone" : DARK);
+                icicle(x, TOP - depth, z, in * 14);
                 set(x, TOP, z, ground(x, z, r));
+                // Light from below the glass.
+                if (r <= PLAZA && ground(x, z, r).endsWith("glass")) set(x, TOP - 1, z, (x + z) % 2 == 0 ? "minecraft:sea_lantern" : ICE);
+                double drift = Math.sin(x * 0.55 + 1) + Math.cos(z * 0.6 - x * 0.2);
+                if (r > PLAZA + 1.5 && drift > 0.5) set(x, TOP + 1, z, snow(drift > 1.4 ? 3 : drift > 0.95 ? 2 : 1));
             }
         }
-        // Lit pillars around the plaza. The pool in the middle is end portal, a window of stars one block deep.
         for (int i = 0; i < 8; i++) {
             double a = Math.PI / 4 * i + Math.PI / 8;
-            int x = (int) Math.round(Math.cos(a) * 16), z = (int) Math.round(Math.sin(a) * 16), h = 5 + i % 2 * 2;
-            for (int y = 1; y <= h; y++) set(x, TOP + y, z, "minecraft:purpur_pillar[axis=y]");
-            set(x, TOP + h + 1, z, "minecraft:pearlescent_froglight[axis=y]");
-            set(x, TOP + h + 2, z, "minecraft:end_rod[facing=up]");
-            for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) set(x + d[0], TOP + 1, z + d[1], "minecraft:purpur_slab[type=bottom]");
+            pillar((int) Math.round(Math.cos(a) * 16), (int) Math.round(Math.sin(a) * 16), 4 + i % 2 * 2);
         }
         // Clear of the pillars (every 45 degrees from 22.5) and of the two starts (east and west).
-        int[][] trees = {{4, 21, 6}, {-5, 20, 4}, {15, 15, 5}, {-15, 14, 7}, {5, -21, 5}, {-4, -20, 7}, {15, -15, 4}, {-14, -15, 6}};
-        for (int[] t : trees) chorus(t[0], t[1], t[2]);
-    }
-
-    private static String ground(int x, int z, double r) {
-        if (r < 2.6) return "minecraft:end_portal";
-        if (r < 3.8) return "minecraft:crying_obsidian";
-        if (r > PLAZA) return "minecraft:end_stone";
-        if (Math.abs(r - PLAZA + 0.5) < 0.5 || Math.abs(r - 7.5) < 0.5) return "minecraft:purpur_block";
-        if ((Math.abs(x) == 5 && Math.abs(z) == 5) || (Math.abs(x) == 10 && z == 0) || (x == 0 && Math.abs(z) == 10)) return "minecraft:pearlescent_froglight[axis=y]";
-        if (x == 0 || z == 0) return "minecraft:purpur_pillar[axis=" + (x == 0 ? "z" : "x") + "]";
-        return "minecraft:end_stone_bricks";
-    }
-
-    private void chorus(int x, int z, int height) {
-        int branch = height / 2 + 1;
-        for (int y = 1; y <= height; y++)
-            set(x, TOP + y, z, "minecraft:chorus_plant[down=true,up=true" + (y == branch ? ",east=true" : "") + "]");
-        set(x, TOP + height + 1, z, "minecraft:chorus_flower[age=5]");
-        set(x + 1, TOP + branch, z, "minecraft:chorus_plant[west=true,up=true]");
-        set(x + 1, TOP + branch + 1, z, "minecraft:chorus_flower[age=5]");
-    }
-
-    private void spires() {
-        for (int i = 0; i < SPIRES; i++) {
-            double a = Math.PI * 2 / SPIRES * i + Math.PI / SPIRES;
-            int cx = (int) Math.round(Math.cos(a) * 48), cz = (int) Math.round(Math.sin(a) * 48), top = TOP + 18 + i * 5 % 17;
-            for (int y = TOP - 26; y <= top; y++) {
-                double r = y < TOP - 8 ? 3.4 * (y - (TOP - 27)) / 18.0 : 3.4;
-                for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) {
-                    if (Math.hypot(x, z) > r) continue;
-                    set(cx + x, y, cz + z, (x * 7 + y * 3 + z * 5) % 11 == 0 ? "minecraft:crying_obsidian" : "minecraft:obsidian");
-                }
-            }
-            set(cx, top + 1, cz, "minecraft:bedrock");
-            crystals.add(new Cell(cx, top + 2, cz));
+        int[][] trees = {{4, 21, 6}, {-5, 20, 0}, {15, 15, 0}, {-15, 14, 7}, {5, -21, 0}, {-4, -20, 7}, {15, -15, 6}, {-14, -15, 0}};
+        for (int[] t : trees) {
+            if (t[2] > 0) spruce(t[0], t[1], t[2]);
+            else bush(t[0], t[1]);
         }
+    }
+
+    private static String snow(int layers) {
+        return "minecraft:snow[layers=" + layers + "]";
+    }
+
+    private void icicle(int x, int y, int z, double longest) {
+        double drip = Math.sin(x * 1.9 + z * 0.7) + Math.cos(z * 2.3 - x * 0.9);
+        int ice = drip > 1.35 ? 4 + (int) longest : drip > 0.6 ? 3 : 1;
+        for (int i = 1; i <= ice; i++) set(x, y - i, z, i * 2 > ice ? DEEP_ICE : ICE);
+    }
+
+    /** A snowflake of lit glass on black, inside a ring. */
+    private static String ground(int x, int z, double r) {
+        if (r > PLAZA) return SNOW;
+        int a = Math.max(Math.abs(x), Math.abs(z)), b = Math.min(Math.abs(x), Math.abs(z));
+        if (r > PLAZA - 1) return "minecraft:light_blue_concrete";
+        if (r < 3.4) return r < 2.6 ? "minecraft:light_blue_stained_glass" : SNOW;
+        boolean arm = b == 0 || a == b, branch = a - b == 6 && b <= 2 || a - b == 9 && b <= 2 || a + b == 11 && a - b <= 2;
+        if (arm) return "minecraft:light_blue_stained_glass";
+        if (branch) return "minecraft:blue_stained_glass";
+        return (x + z) % 2 == 0 ? "minecraft:polished_blackstone" : DARK;
+    }
+
+    /** Ice on black stone with a lantern and snow on top. */
+    private void pillar(int x, int z, int height) {
+        for (int y = 1; y <= height; y++) set(x, TOP + y, z, y <= 2 ? DARK : y == height ? ICE : DEEP_ICE);
+        set(x, TOP + height + 1, z, "minecraft:sea_lantern");
+        set(x, TOP + height + 2, z, snow(5));
+        for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) set(x + d[0], TOP + 1, z + d[1], snow(4));
+    }
+
+    private void spruce(int x, int z, int height) {
+        for (int y = 2; y <= height + 1; y++) {
+            int r = y > height ? 0 : (height - y) % 2 == 0 ? 1 : y >= height - 1 ? 0 : 2;
+            for (int bx = -r; bx <= r; bx++) for (int bz = -r; bz <= r; bz++) {
+                if (r > 0 && Math.abs(bx) + Math.abs(bz) > r + (r == 2 ? 1 : 0)) continue;
+                set(x + bx, TOP + y, z + bz, "minecraft:spruce_leaves[persistent=true]");
+            }
+        }
+        for (int y = 1; y < height; y++) set(x, TOP + y, z, "minecraft:spruce_log[axis=y]");
+        snowOn(x, z, 2, TOP + 2, TOP + height + 1);
+    }
+
+    /** The logo's purple flowers among their leaves. */
+    private void bush(int x, int z) {
+        for (int bx = -2; bx <= 2; bx++) for (int bz = -2; bz <= 2; bz++) {
+            double r = Math.hypot(bx, bz);
+            if (r > 2.3) continue;
+            set(x + bx, TOP, z + bz, "minecraft:moss_block");
+            if (r > 1.5) {
+                if ((bx * 3 + bz * 5) % 2 == 0) set(x + bx, TOP + 1, z + bz, "minecraft:allium");
+                else blocks.remove(new Cell(x + bx, TOP + 1, z + bz));
+            } else for (int y = 1; y <= (r < 1 ? 3 : 2); y++) set(x + bx, TOP + y, z + bz, y == 1 && r < 0.5 ? "minecraft:oak_log[axis=y]" : LEAVES);
+        }
+        set(x, TOP + 4, z, snow(2));
+    }
+
+    /** Snow on whatever is topmost in each column of this square, between the two heights. */
+    private void snowOn(int cx, int cz, int radius, int from, int to) {
+        for (int x = cx - radius; x <= cx + radius; x++) for (int z = cz - radius; z <= cz + radius; z++)
+            for (int y = to; y >= from; y--)
+                if (blocks.containsKey(new Cell(x, y, z))) {
+                    set(x, y + 1, z, snow(1 + Math.floorMod(x * 3 + z * 5, 3)));
+                    break;
+                }
+    }
+
+    /** Groups of tall crystals of ice in the void around the island, with a gap to the north for the logo. */
+    private void crystals() {
+        int[][] at = {{30, 20}, {90, 26}, {150, 17}, {210, 24}, {330, 21}};
+        for (int[] c : at) {
+            double a = Math.toRadians(c[0]), x = Math.cos(a) * 48, z = Math.sin(a) * 48;
+            crystal(x, z, c[1], 4, 0);
+            crystal(x + 4, z + 1, c[1] * 0.55, 2.5, -0.5);
+            crystal(x - 4, z + 1, c[1] * 0.65, 2.5, 0.5);
+            crystal(x + 1, z - 3.5, c[1] * 0.4, 2, 0);
+        }
+    }
+
+    /** Straight ahead of players as they arrive, behind the Wind Run. */
+    private void logo() {
+        String[] rows = HubLogo.ROWS;
+        for (int row = 0; row < rows.length; row++)
+            for (int i = 0; i < rows[row].length(); i++) {
+                String block = HubLogo.BLOCKS.get(rows[row].charAt(i));
+                if (block != null) set(i - rows[row].length() / 2, TOP + 7 + rows.length - row, LOGO_Z, block);
+            }
     }
 
     // ------------------------------------------------------------------ parkour
@@ -181,7 +241,7 @@ final class HubPlan {
     private static final String ICE = "minecraft:packed_ice", DEEP_ICE = "minecraft:blue_ice", SNOW = "minecraft:snow_block",
         DARK = "minecraft:polished_blackstone_bricks", LEAVES = "minecraft:flowering_azalea_leaves[persistent=true]";
 
-    /** Between two spires, past the parkour, straight ahead from the plate: the logo as an island. */
+    /** Between two groups of crystals, past the parkour, straight ahead from the plate: the logo as an island. */
     private Arena arena() {
         int cx = 29, cz = 50, radius = 13;
         for (int x = -radius - 2; x <= radius + 2; x++) {
@@ -196,9 +256,7 @@ final class HubPlan {
                 // Blackstone below, then ice that ends in icicles.
                 int depth = 2 + (int) (Math.sqrt(1 - r / (radius + 2)) * 5);
                 for (int y = 2; y <= depth; y++) set(cx + x, TOP - y, cz + z, DARK);
-                double drip = Math.sin(x * 1.9 + z * 0.7) + Math.cos(z * 2.3 - x * 0.9);
-                int ice = drip > 1.35 ? 5 + (int) ((1 - r / (radius + 2)) * 9) : drip > 0.6 ? 2 : 1;
-                for (int y = 1; y <= ice; y++) set(cx + x, TOP - depth - y, cz + z, y * 2 > ice ? DEEP_ICE : ICE);
+                icicle(cx + x, TOP - depth, cz + z, (1 - r / (radius + 2)) * 9);
             }
         }
         // A broken wall with snow on it: the gaps are there to be pushed through.
@@ -264,6 +322,10 @@ final class HubPlan {
     /** The plate at the plaza's edge that leads to the arena, between two small pillars of ice. */
     private Pad gate() {
         Pad pad = new Pad(11, TOP, 19, 1, false);
+        for (int x = -4; x <= 3; x++) for (int z = -5; z <= 3; z++) {
+            String on = blocks.get(new Cell(pad.x() + x, TOP + 1, pad.z() + z));
+            if (on != null && on.contains("snow[")) blocks.remove(new Cell(pad.x() + x, TOP + 1, pad.z() + z));
+        }
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) set(pad.x() + x, TOP, pad.z() + z, x == 0 && z == 0 ? "minecraft:sea_lantern" : "minecraft:light_blue_stained_glass");
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) set(pad.x() + x, TOP - 1, pad.z() + z, ICE);
         set(pad.x(), TOP + 1, pad.z(), "minecraft:light_weighted_pressure_plate");
@@ -282,13 +344,16 @@ final class HubPlan {
         for (int i = 0; i < course.pads().size(); i++) {
             Pad p = course.pads().get(i);
             for (int x = -p.radius(); x <= p.radius(); x++)
-                for (int z = -p.radius(); z <= p.radius(); z++) set(p.x() + x, p.y(), p.z() + z, block);
+                for (int z = -p.radius(); z <= p.radius(); z++) {
+                    set(p.x() + x, p.y(), p.z() + z, block);
+                    blocks.remove(new Cell(p.x() + x, p.y() + 1, p.z() + z));
+                }
             if (p.checkpoint()) {
-                set(p.x(), p.y(), p.z(), light + "[axis=y]");
+                set(p.x(), p.y(), p.z(), light);
                 set(p.x(), p.y() + 1, p.z(), i == 0 || i == course.pads().size() - 1
                     ? "minecraft:light_weighted_pressure_plate" : "minecraft:heavy_weighted_pressure_plate");
             } else if (i % 3 == 0) {
-                set(p.x(), p.y() - 1, p.z(), "minecraft:end_rod[facing=down]");
+                set(p.x(), p.y() - 1, p.z(), DEEP_ICE);
             }
         }
     }

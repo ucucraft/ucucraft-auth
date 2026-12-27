@@ -29,10 +29,10 @@ import net.ucucraft.auth.Conf;
  */
 public final class LobbyHost {
     /** The messages the lobby shows, under hub. in the language files. */
-    public static final List<String> TEXTS = List.of("title", "subtitle", "spear", "spear-lore", "wind", "wind-lore", "compass", "compass-lore", "menu", "menu-go", "menu-closed", "start-menu", "start-go", "start-recommended", "start-keep", "start-keep-lore",
+    public static final List<String> TEXTS = List.of("health", "subtitle", "spear", "spear-lore", "wind", "wind-lore", "compass", "compass-lore", "menu", "menu-go", "menu-closed", "start-menu", "start-go", "start-recommended", "start-keep", "start-keep-lore",
         "classic-sign", "wind-sign", "finish-sign", "classic-start", "wind-start", "checkpoint", "finish", "finish-best",
         "classic-record", "wind-record", "classic-board", "wind-board", "board-empty", "board-line-1", "board-line-2", "board-line-3", "board-line", "run-left", "run-toys",
-        "arena-sign", "arena-title", "arena-sword", "arena-sword-lore", "arena-leave", "arena-leave-lore", "arena-start", "arena-alone",
+        "arena-sign", "arena-title", "arena-leave", "arena-leave-lore", "arena-start", "arena-alone",
         "arena-beat", "arena-pushed", "arena-fled", "arena-fell", "arena-streak", "arena-board", "arena-board-empty");
 
     private final ProxyAuth plugin;

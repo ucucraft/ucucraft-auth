@@ -58,10 +58,10 @@ class ArenaTest {
         assertEquals(1, SwordRules.charge(13));
         assertFalse(SwordRules.strong(SwordRules.charge(10)));
         assertTrue(SwordRules.strong(SwordRules.charge(11)));
-        // A charged diamond sword on plain diamond armour: 7 becomes 1.89, a critical hit 10.5 becomes 3.2.
-        assertEquals(1.89, SwordRules.afterArmour(SwordRules.damage(1, false)), 0.01);
-        assertEquals(3.2, SwordRules.afterArmour(SwordRules.damage(1, true)), 0.01);
-        assertTrue(SwordRules.damage(SwordRules.charge(1), false) < 1.6, "clicking fast is weak");
+        // Sharpness II makes 7 into 8.5 and a critical hit 12. Diamond armour lets 28.5 and 32 percent through, its Protection 36 percent of that.
+        assertEquals(0.872, SwordRules.afterArmour(SwordRules.damage(1, false)), 0.01);
+        assertEquals(1.382, SwordRules.afterArmour(SwordRules.damage(1, true)), 0.01);
+        assertTrue(SwordRules.damage(SwordRules.charge(1), false) < 2, "clicking fast is weak");
         assertTrue(SwordRules.knockback(true, true)[0] > SwordRules.knockback(false, true)[0]);
     }
 

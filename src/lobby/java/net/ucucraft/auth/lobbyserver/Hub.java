@@ -1,31 +1,59 @@
 package net.ucucraft.auth.lobbyserver;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.ShadowColor;
+import net.kyori.adventure.text.format.TextColor;
+import net.minestom.server.MinecraftServer;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.coordinate.Vec;
 import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.metadata.display.AbstractDisplayMeta;
 import net.minestom.server.entity.metadata.display.TextDisplayMeta;
-import net.minestom.server.entity.metadata.other.EndCrystalMeta;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.instance.block.Block;
 import net.minestom.server.instance.generator.GenerationUnit;
 import net.minestom.server.instance.generator.Generator;
+import net.minestom.server.particle.Particle;
+import net.minestom.server.registry.HolderSet;
+import net.minestom.server.registry.RegistryKey;
+import net.minestom.server.world.DimensionType;
+import net.minestom.server.world.attribute.AmbientParticle;
+import net.minestom.server.world.attribute.EnvironmentAttribute;
 import net.minestom.server.world.biome.Biome;
 
-/** Builds {@link HubPlan} in an End world: its blocks, the crystals and the floating signs. */
+/** Builds {@link HubPlan} under a clear winter night: its blocks, the sky and the floating signs. */
 final class Hub implements Generator {
 
     private final Map<HubPlan.Cell, Block> blocks = new HashMap<>();
     private final HubPlan plan;
+    private final RegistryKey<Biome> biome;
 
     Hub(HubPlan plan) {
         this.plan = plan;
+        biome = MinecraftServer.getBiomeRegistry().register("ucucraft:lobby", Biome.builder().temperature(0).precipitation(false)
+            .setAttribute(EnvironmentAttribute.AMBIENT_PARTICLES, List.of(new AmbientParticle(Particle.SNOWFLAKE, 0.006f))).build());
         Map<String, Block> states = new HashMap<>();
         plan.blocks.forEach((cell, name) -> blocks.put(cell, states.computeIfAbsent(name, Hub::block)));
+    }
+
+    /** The logo's dark blue for a sky, with stars, over blocks lit as by day. */
+    static RegistryKey<DimensionType> dimension() {
+        var types = MinecraftServer.getDimensionTypeRegistry();
+        return types.register("ucucraft:lobby", DimensionType.builder(types.get(DimensionType.OVERWORLD)).fixedTime(true).timelines(HolderSet.empty())
+            .setAttribute(EnvironmentAttribute.SKY_COLOR, TextColor.color(0x16233F))
+            .setAttribute(EnvironmentAttribute.FOG_COLOR, TextColor.color(0x2A4468))
+            .setAttribute(EnvironmentAttribute.CLOUD_COLOR, ShadowColor.shadowColor(0))
+            .setAttribute(EnvironmentAttribute.SUNRISE_SUNSET_COLOR, ShadowColor.shadowColor(0))
+            .setAttribute(EnvironmentAttribute.SUN_ANGLE, 180f)
+            .setAttribute(EnvironmentAttribute.MOON_ANGLE, 40f)
+            .setAttribute(EnvironmentAttribute.STAR_BRIGHTNESS, 0.7f)
+            .setAttribute(EnvironmentAttribute.SKY_LIGHT_COLOR, TextColor.color(0xE4EFFF))
+            .setAttribute(EnvironmentAttribute.SKY_LIGHT_FACTOR, 0.95f)
+            .build());
     }
 
     private static Block block(String name) {
@@ -36,8 +64,7 @@ final class Hub implements Generator {
 
     @Override
     public void generate(GenerationUnit unit) {
-        // The End's biome too: the overworld's would paint its blue sky over the End's.
-        unit.modifier().fillBiome(Biome.THE_END);
+        unit.modifier().fillBiome(biome);
         var start = unit.absoluteStart();
         var end = unit.absoluteEnd();
         blocks.forEach((c, b) -> {
@@ -47,10 +74,8 @@ final class Hub implements Generator {
     }
 
     void decorate(Instance world, Texts texts) {
-        for (HubPlan.Cell c : plan.crystals) crystal(world, new Pos(c.x() + 0.5, c.y(), c.z() + 0.5));
-        crystal(world, new Pos(0.5, HubPlan.TOP + 3, 0.5));
-        sign(world, new Pos(0.5, HubPlan.TOP + 6.5, 0.5), texts.of("title"), 2.5);
-        sign(world, new Pos(0.5, HubPlan.TOP + 5.6, 0.5), texts.of("subtitle"), 1.2);
+        // Low, to leave the view of the logo open.
+        sign(world, new Pos(0.5, HubPlan.TOP + 1.5, 0.5), texts.of("subtitle"), 0.9);
         for (HubPlan.Course course : plan.courses()) {
             HubPlan.Pad first = course.pads().getFirst(), last = course.pads().getLast();
             sign(world, new Pos(first.x() + 0.5, first.y() + 4, first.z() + 0.5), texts.of(course.id() + "-sign"), 1.2);
@@ -61,18 +86,12 @@ final class Hub implements Generator {
         sign(world, new Pos(arena.x() + 0.5, HubPlan.TOP + 9, arena.z() + 0.5), texts.of("arena-title"), 5);
     }
 
-    private static void crystal(Instance world, Pos at) {
-        Entity e = new Entity(EntityType.END_CRYSTAL);
-        e.setNoGravity(true);
-        e.editEntityMeta(EndCrystalMeta.class, m -> m.setShowingBottom(false));
-        e.setInstance(world, at);
-    }
-
     static Entity sign(Instance world, Pos at, Component text, double scale) {
         Entity e = new Entity(EntityType.TEXT_DISPLAY);
         e.setNoGravity(true);
         e.editEntityMeta(TextDisplayMeta.class, m -> {
             m.setText(text);
+            m.setLineWidth(400);
             m.setScale(new Vec(scale));
             m.setShadow(true);
             m.setBackgroundColor(0);

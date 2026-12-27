@@ -24,7 +24,11 @@ import net.minestom.server.event.player.PlayerUseItemEvent;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
+import net.minestom.server.item.component.EnchantmentList;
+import net.minestom.server.item.enchant.Enchantment;
 import net.minestom.server.network.packet.server.play.EntityAnimationPacket;
+import net.minestom.server.network.packet.server.play.ParticlePacket;
+import net.minestom.server.particle.Particle;
 import net.minestom.server.sound.SoundEvent;
 
 /**
@@ -36,7 +40,7 @@ import net.minestom.server.sound.SoundEvent;
 final class Arena {
 
     static final String ID = "arena";
-    private static final int PROTECTED_TICKS = 40, CREDIT_TICKS = 200, HEAL_AFTER_TICKS = 100, HEAL_EVERY_TICKS = 40;
+    private static final int PROTECTED_TICKS = 40, CREDIT_TICKS = 200;
     /** This far below the floor counts as fallen. */
     private static final int FALL = 7;
 
@@ -66,8 +70,14 @@ final class Arena {
         this.exit = exit;
         this.enters = enters;
         this.leaves = leaves;
-        sword = ItemStack.of(Material.DIAMOND_SWORD).withCustomName(texts.item("arena-sword")).withLore(texts.item("arena-sword-lore")).with(DataComponents.UNBREAKABLE);
+        sword = ItemStack.of(Material.DIAMOND_SWORD).with(DataComponents.UNBREAKABLE)
+            .with(DataComponents.ENCHANTMENTS, new EnchantmentList(Enchantment.SHARPNESS, SwordRules.SHARPNESS).with(Enchantment.UNBREAKING, 3));
         feather = ItemStack.of(Material.FEATHER).withCustomName(texts.item("arena-leave")).withLore(texts.item("arena-leave-lore"));
+    }
+
+    private static ItemStack armour(Material piece, int protection) {
+        return ItemStack.of(piece).with(DataComponents.UNBREAKABLE)
+            .with(DataComponents.ENCHANTMENTS, new EnchantmentList(Enchantment.PROTECTION, protection).with(Enchantment.UNBREAKING, 3));
     }
 
     boolean in(Player p) {
@@ -95,10 +105,10 @@ final class Arena {
         p.getInventory().setItemStack(0, sword);
         p.getInventory().setItemStack(8, feather);
         p.setHeldItemSlot((byte) 0);
-        p.setEquipment(EquipmentSlot.HELMET, ItemStack.of(Material.DIAMOND_HELMET).with(DataComponents.UNBREAKABLE));
-        p.setEquipment(EquipmentSlot.CHESTPLATE, ItemStack.of(Material.DIAMOND_CHESTPLATE).with(DataComponents.UNBREAKABLE));
-        p.setEquipment(EquipmentSlot.LEGGINGS, ItemStack.of(Material.DIAMOND_LEGGINGS).with(DataComponents.UNBREAKABLE));
-        p.setEquipment(EquipmentSlot.BOOTS, ItemStack.of(Material.DIAMOND_BOOTS).with(DataComponents.UNBREAKABLE));
+        p.setEquipment(EquipmentSlot.HELMET, armour(Material.DIAMOND_HELMET, SwordRules.PROTECTION));
+        p.setEquipment(EquipmentSlot.CHESTPLATE, armour(Material.DIAMOND_CHESTPLATE, SwordRules.PROTECTION));
+        p.setEquipment(EquipmentSlot.LEGGINGS, armour(Material.DIAMOND_LEGGINGS, SwordRules.PROTECTION));
+        p.setEquipment(EquipmentSlot.BOOTS, armour(Material.DIAMOND_BOOTS, SwordRules.PROTECTION));
         start(p, f);
         p.sendMessage(texts.of(fighters.size() == 1 ? "arena-alone" : "arena-start"));
     }
@@ -168,7 +178,7 @@ final class Arena {
         if (f == null) return;
         long now = p.getAliveTicks();
         if (f.protectedUntil != 0 && now >= f.protectedUntil) unprotect(p, f);
-        if (now - f.hurt > HEAL_AFTER_TICKS && now % HEAL_EVERY_TICKS == 0 && p.getHealth() < 20) p.setHealth(Math.min(20, p.getHealth() + 1));
+        if (now % SwordRules.HEAL_TICKS == 0 && p.getHealth() < 20) p.setHealth(Math.min(20, p.getHealth() + 1));
     }
 
     private static void unprotect(Player p, Fighter f) {
@@ -186,27 +196,48 @@ final class Arena {
             sound(b, SoundEvent.ENTITY_PLAYER_ATTACK_NODAMAGE);
             return;
         }
+        Pos at = b.getPosition();
         boolean strong = SwordRules.strong(charge), sprint = strong && a.isSprinting(), critical = strong && !sprint && from.falling;
-        double damage = SwordRules.damage(charge, critical);
-        boolean again = b.getAliveTicks() - to.hurt < SwordRules.HURT_TICKS;
-        if (again && damage <= to.lastDamage) {
+        boolean sweep = strong && !sprint && !critical && a.isOnGround();
+        if (!strike(a, b, to, SwordRules.damage(charge, critical), sprint)) {
             sound(b, SoundEvent.ENTITY_PLAYER_ATTACK_NODAMAGE);
             return;
         }
+        if (critical) b.sendPacketToViewersAndSelf(new EntityAnimationPacket(b.getEntityId(), EntityAnimationPacket.Animation.CRITICAL_EFFECT));
+        sound(b, critical ? SoundEvent.ENTITY_PLAYER_ATTACK_CRIT : sprint ? SoundEvent.ENTITY_PLAYER_ATTACK_KNOCKBACK
+            : sweep ? SoundEvent.ENTITY_PLAYER_ATTACK_SWEEP : strong ? SoundEvent.ENTITY_PLAYER_ATTACK_STRONG : SoundEvent.ENTITY_PLAYER_ATTACK_WEAK);
+        if (sprint) a.setSprinting(false);
+        if (sweep) sweep(a, b, at, charge);
+    }
+
+    /** A charged hit without a sprint also catches those right beside the target. */
+    private void sweep(Player a, Player b, Pos at, double charge) {
+        Vec ahead = a.getPosition().direction().withY(0);
+        Pos blade = a.getPosition().add(ahead.x(), 1, ahead.z());
+        a.sendPacketToViewersAndSelf(new ParticlePacket(Particle.SWEEP_ATTACK, blade, Vec.ZERO, 0, 1));
+        fighters.forEach((p, f) -> {
+            Pos o = p.getPosition();
+            if (p == a || p == b || f.protectedUntil != 0 || o.distanceSquared(a.getPosition()) >= 9) return;
+            // Their boxes, 0.6 wide and 1.8 high, with one block more around the target's.
+            if (Math.abs(o.x() - at.x()) < 1.6 && Math.abs(o.z() - at.z()) < 1.6 && Math.abs(o.y() - at.y()) < 2.05) strike(a, p, f, SwordRules.sweep(charge), false);
+        });
+    }
+
+    /** Whether the hit counts: right after another one only a harder one does, and only by the difference. */
+    private boolean strike(Player a, Player b, Fighter to, double damage, boolean sprint) {
+        boolean again = b.getAliveTicks() - to.hurt < SwordRules.HURT_TICKS;
+        if (again && damage <= to.lastDamage) return false;
         double dealt = SwordRules.afterArmour(again ? damage - to.lastDamage : damage);
         to.lastDamage = damage;
         to.hitBy = a;
         if (!again) to.hurt = b.getAliveTicks();
-        if (critical) b.sendPacketToViewersAndSelf(new EntityAnimationPacket(b.getEntityId(), EntityAnimationPacket.Animation.CRITICAL_EFFECT));
-        sound(b, critical ? SoundEvent.ENTITY_PLAYER_ATTACK_CRIT : sprint ? SoundEvent.ENTITY_PLAYER_ATTACK_KNOCKBACK
-            : strong ? SoundEvent.ENTITY_PLAYER_ATTACK_STRONG : SoundEvent.ENTITY_PLAYER_ATTACK_WEAK);
         if (b.getHealth() <= dealt) {
             beaten(b, to, false);
-            return;
+            return true;
         }
         b.damage(Damage.fromPlayer(a, (float) dealt));
         if (!again || sprint) push(a, b, sprint);
-        if (sprint) a.setSprinting(false);
+        return true;
     }
 
     private static void push(Player a, Player b, boolean sprint) {

@@ -75,6 +75,22 @@ class HubPlanTest {
                         }
     }
 
+    @Test void theLogoIsWholeAndInView() {
+        for (String row : HubLogo.ROWS) {
+            assertEquals(HubLogo.ROWS[0].length(), row.length());
+            for (char c : row.toCharArray()) assertTrue(c == '.' || HubLogo.BLOCKS.containsKey(c), "no block for " + c);
+        }
+        // Within seven chunks of the spawn, so most view distances show it.
+        assertTrue(Math.hypot(HubLogo.ROWS[0].length() / 2.0, HubPlan.LOGO_Z - 9.5) < 7 * 16);
+    }
+
+    @Test void nothingIsFromTheEndAndThePlazaIsNotSlippery() {
+        plan.blocks.forEach((cell, block) -> {
+            assertFalse(block.matches(".*(end_|purpur|chorus|obsidian).*"), block);
+            if (cell.y() == HubPlan.TOP && Math.hypot(cell.x(), cell.z()) < HubPlan.PLAZA) assertFalse(block.endsWith("ice"), block);
+        });
+    }
+
     @Test void playersLandOnThePlaza() {
         for (int x = -3; x <= 3; x++)
             for (int z = 7; z <= 12; z++) {

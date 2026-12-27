@@ -129,11 +129,11 @@ Checked so far on a Mac with two vanilla 26.4 clients, a scratch game server, It
 - [ ] Wind charges thrown from the plaza don't move fighters
 - [ ] The island, the sign and the board look right, and the armour bar shows full diamond
 
-### The End hub with a real client · #11
+### The built-in hub with a real client · #11
 
 **Kind:** Needs testing · **Environment:** real 26.4 client on the lobby (headless bots can't move or aim)
 
-- [ ] The End sky shows, and the plaza, signs and crystals look right
+- [ ] The plaza, the logo, signs and crystals look right, also at a view distance of 8 chunks
 - [ ] A wind charge at the feet lifts about as high as in vanilla, standing, jumping and falling
 - [ ] The spear lunges about as far as in vanilla
 - [ ] Both courses can be finished; checkpoints, falls, times and records work

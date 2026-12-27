@@ -27,8 +27,13 @@ telegram:
   # the approval buttons) is POSTed to url with the secret in X-Relay-Secret. Tickets runs with
   # telegram.updates.mode: relay and the same secret. While url can't be reached, players get the
   # login help for /start and a note that tickets are unavailable for anything else. Empty url: off.
+  # On a proxy, pickup: true keeps those updates instead until Tickets fetches them from the proxy's
+  # own port (/relay/telegram, Tickets' updates.mode: pickup), so the game server needs no open port.
+  # The answers are sealed with the secret. It also serves /relay/links, the accounts' Telegram
+  # links, for backend.links on the game server. Needs a proxy restart to switch on.
   forward:
     url: ""
+    pickup: false
     # At least 16 characters, the same on both sides.
     secret: ""
     # SHA-256 fingerprint of url's certificate when it is self-signed; empty checks it the usual way.
@@ -159,6 +164,12 @@ backend:
   enabled: false
   # The proxy's account file, relative to this plugin's folder.
   accounts-file: "accounts.json"
+  # A proxy on another machine: fetch the accounts' Telegram links from its port every 30 seconds
+  # into accounts-file, e.g. "http://play.example.com:25565/relay/links", with the proxy's
+  # telegram.forward.secret (the proxy needs telegram.forward.pickup). Empty url: off.
+  links:
+    url: ""
+    secret: ""
   # The proxy's parties.json, relative to this plugin's folder. Once the proxy's /lobby launch has
   # run, every player who never played here before starts at a random safe spot on land, and the
   # players of one party share theirs. It is their respawn point too, until they sleep in a bed.

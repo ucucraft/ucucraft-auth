@@ -23,7 +23,9 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.ucucraft.auth.telegram.TelegramApi;
 import net.ucucraft.auth.telegram.TelegramApi.Button;
 import net.ucucraft.auth.telegram.TelegramBot;
+import net.ucucraft.auth.telegram.RelaySeal;
 import net.ucucraft.auth.telegram.TelegramForward;
+import net.ucucraft.auth.telegram.TelegramPickup;
 
 /**
  * Logins for the Sundered Sea, the same on Paper and on the Velocity proxy. Every player registers a
@@ -81,6 +83,8 @@ public final class AuthCore implements TelegramBot.Handler {
     private TelegramBot bot;
     private String botKey = "";
     private String forwardKey = "";
+    /** Updates kept for UcucraftTickets to pick up from the proxy's port; null when off. */
+    private volatile TelegramPickup pickup;
     private Settings settings;
     private Conf config = new Conf(Map.of(), Map.of());
     /** The account file could not be read: nobody may join rather than everybody. */
@@ -180,18 +184,28 @@ public final class AuthCore implements TelegramBot.Handler {
         }
         String fUrl = c.string("telegram.forward.url", "").strip(), fSecret = c.string("telegram.forward.secret", "").strip();
         String fPin = c.string("telegram.forward.certificate-sha256", "").strip();
-        String fKey = key + "|" + fUrl + "|" + fSecret + "|" + fPin;
+        boolean fPickup = c.bool("telegram.forward.pickup", false);
+        String fKey = key + "|" + fUrl + "|" + fSecret + "|" + fPin + "|" + fPickup;
         if (bot != null && !fKey.equals(forwardKey)) {
             forwardKey = fKey;
-            if (fUrl.isEmpty()) bot.forward(null, u -> true);
+            pickup = null;
+            if (fUrl.isEmpty() && !fPickup) bot.forward(null, u -> true);
             else if (fSecret.length() < 16) {
-                host.logger().warning("telegram.forward.url is set but telegram.forward.secret is shorter than 16 characters: nothing is passed on.");
+                host.logger().warning("telegram.forward is on but telegram.forward.secret is shorter than 16 characters: nothing is passed on.");
                 bot.forward(null, u -> true);
+            } else if (fPickup) {
+                TelegramPickup p = new TelegramPickup(fSecret, host.logger(), this::notForwarded);
+                bot.forward(p, u -> forLogin(u, code -> links.containsKey(code.toUpperCase(Locale.ROOT))));
+                pickup = p;
+                host.logger().info("Telegram updates that aren't about logins wait for UcucraftTickets to pick them up at /relay/telegram.");
             } else {
                 bot.forward(new TelegramForward(fUrl, fSecret, fPin, host.logger(), this::notForwarded), u -> forLogin(u, code -> links.containsKey(code.toUpperCase(Locale.ROOT))));
                 host.logger().info("Telegram updates that aren't about logins go on to " + fUrl + ".");
             }
-        } else if (bot == null) forwardKey = "";
+        } else if (bot == null) {
+            forwardKey = "";
+            pickup = null;
+        }
         boolean required = c.bool("telegram.required", true);
         if (required && bot == null) host.logger().warning("telegram.required is on but no telegram.bot-token is set: nobody is asked to link Telegram.");
         settings = new Settings(c.string("server-name", "UCUCraft"), required && bot != null,
@@ -471,6 +485,39 @@ public final class AuthCore implements TelegramBot.Handler {
      * An update that couldn't be passed on (the game server is down): the help for /start and /help,
      * and a note for anything else a player sent, so nobody waits for an answer that won't come.
      */
+    /**
+     * The answer to {@code /relay/<name>?<query>} on the proxy's port: {@code telegram}, the updates
+     * kept for UcucraftTickets, and {@code links}, every account's Telegram link for the game
+     * server's copy of this plugin. Both need telegram.forward.pickup and its secret. Any thread.
+     */
+    public RelaySeal.Reply relay(String name, String query) {
+        TelegramPickup p = pickup;
+        if (p == null) return RelaySeal.Reply.text(404, "Not Found");
+        return switch (name) {
+            case "telegram" -> p.serve(query);
+            case "links" -> p.links(query, this::linksJson);
+            default -> RelaySeal.Reply.text(404, "Not Found");
+        };
+    }
+
+    /** The linked accounts, with only what other plugins look up: no passwords, IPs or modes. */
+    private String linksJson() {
+        var out = new com.google.gson.JsonArray();
+        Accounts a = accounts;
+        if (a == null) return "[]";
+        for (Account acc : a.all()) {
+            Long tg = acc.telegram;
+            if (acc.uuid == null || tg == null) continue;
+            var o = new JsonObject();
+            o.addProperty("uuid", acc.uuid.toString());
+            o.addProperty("name", acc.name);
+            o.addProperty("telegram", tg);
+            if (acc.telegramName != null) o.addProperty("telegramName", acc.telegramName);
+            out.add(o);
+        }
+        return out.toString();
+    }
+
     private void notForwarded(JsonObject update) {
         if (bot == null) return;
         if (update.has("callback_query")) {

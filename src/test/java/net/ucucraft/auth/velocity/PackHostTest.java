@@ -70,7 +70,7 @@ class PackHostTest {
         var behind = new Behind();
         var ch = new EmbeddedChannel();
         ch.pipeline().addLast(behind);
-        ch.pipeline().addFirst(PackHost.NAME, new PackHost.Sniffer(PACKS::get));
+        ch.pipeline().addFirst(PackHost.NAME, new PackHost.Sniffer(line -> PackHost.answer(line, PACKS::get)));
         // A handshake: length, packet id 0, protocol version...
         byte[] handshake = {0x10, 0x00, (byte) 0xF0, 0x05, 0x09, 'l', 'o', 'c', 'a', 'l', 'h', 'o', 's', 't', 0x63, (byte) 0xDD, 0x02};
         ch.writeInbound(Unpooled.wrappedBuffer(handshake));
@@ -87,7 +87,7 @@ class PackHostTest {
         var behind = new Behind();
         var ch = new EmbeddedChannel();
         ch.pipeline().addLast(behind);
-        ch.pipeline().addFirst(PackHost.NAME, new PackHost.Sniffer(PACKS::get));
+        ch.pipeline().addFirst(PackHost.NAME, new PackHost.Sniffer(line -> PackHost.answer(line, PACKS::get)));
         String req = "GET " + PackHost.path("weather", HASH) + " HTTP/1.1\r\nHost: 13.62.166.224:25565\r\nUser-Agent: Minecraft Java/26.4.1\r\n\r\n";
         byte[] bytes = req.getBytes(StandardCharsets.US_ASCII);
         ch.writeInbound(Unpooled.wrappedBuffer(bytes, 0, 1));
@@ -103,5 +103,15 @@ class PackHostTest {
         assertTrue(s.endsWith(text(ZIP)));
         assertTrue(behind.got.isEmpty());
         assertFalse(ch.isOpen());
+    }
+
+    @Test
+    void otherRoutesAnswerGetRequests() {
+        java.util.function.Function<String, PackHost.Answer> routes = t -> t.startsWith("/relay/") ? PackHost.Answer.of(200, "OK", t.getBytes()) : null;
+        var a = PackHost.answer("GET /relay/telegram?after=1 HTTP/1.1", PACKS::get, routes);
+        org.junit.jupiter.api.Assertions.assertEquals("/relay/telegram?after=1", new String(a.body()));
+        org.junit.jupiter.api.Assertions.assertTrue(new String(a.head()).contains("no-store"));
+        org.junit.jupiter.api.Assertions.assertTrue(new String(PackHost.answer("HEAD /relay/telegram HTTP/1.1", PACKS::get, routes).head()).startsWith("HTTP/1.1 404"));
+        org.junit.jupiter.api.Assertions.assertTrue(new String(PackHost.answer("GET /other HTTP/1.1", PACKS::get, routes).head()).startsWith("HTTP/1.1 404"));
     }
 }

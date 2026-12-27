@@ -73,7 +73,17 @@ public final class AuthPlugin extends JavaPlugin implements Listener, Host {
         backendAccounts = new Accounts(backendFile, getLogger());
         refreshBackend();
         getServer().getServicesManager().register(net.ucucraft.auth.api.AuthApi.class, new Api(backendAccounts), this, ServicePriority.Normal);
-        ticker = Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::refreshBackend, 20 * 30, 20 * 30);
+        String linksUrl = c.string("backend.links.url", "").strip(), linksSecret = c.string("backend.links.secret", "").strip();
+        LinksPull links = null;
+        if (!linksUrl.isEmpty()) {
+            if (linksSecret.length() < 16) getLogger().warning("backend.links.url is set but backend.links.secret is shorter than 16 characters: the links are not fetched.");
+            else links = new LinksPull(linksUrl, linksSecret, backendFile, getLogger());
+        }
+        LinksPull pull = links;
+        ticker = Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> {
+            if (pull != null) pull.run();
+            refreshBackend();
+        }, pull != null ? 20 : 20 * 30, 20 * 30);
         getLogger().info("Behind the proxy: logins happen there; reading accounts from " + backendFile);
         // A sign of life from the main thread through every player's connection: when it stops, the
         // proxy takes the players back to the lobby before their connections time out.

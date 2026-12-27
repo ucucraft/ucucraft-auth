@@ -28,7 +28,7 @@ import javax.net.ssl.X509ExtendedTrustManager;
  * order, on a thread of its own so a slow game server never holds up logins. An update that can't be
  * delivered goes to the fallback.
  */
-public final class TelegramForward {
+public final class TelegramForward implements TelegramRelay {
     private static final int QUEUE_LIMIT = 200;
 
     private final URI url;
@@ -60,6 +60,7 @@ public final class TelegramForward {
     }
 
     /** Queues the update; never blocks. */
+    @Override
     public void forward(JsonObject update) {
         if (thread.getQueue().size() >= QUEUE_LIMIT) {
             fallback.accept(update);
@@ -68,6 +69,7 @@ public final class TelegramForward {
         thread.execute(() -> send(update));
     }
 
+    @Override
     public void stop() {
         thread.shutdownNow();
     }

@@ -97,6 +97,12 @@ final class Packs {
     Packs(ProxyAuth plugin, AuthCore core) {
         this.plugin = plugin;
         this.core = core;
+        host.route(target -> {
+            if (!target.startsWith("/relay/")) return null;
+            int q = target.indexOf('?');
+            var r = core.relay(target.substring("/relay/".length(), q < 0 ? target.length() : q), q < 0 ? "" : target.substring(q + 1));
+            return PackHost.Answer.of(r.code(), r.reason(), r.body());
+        });
     }
 
     void configure(Conf c) {
@@ -107,7 +113,9 @@ final class Packs {
         prompt = p.isBlank() ? core.lang().plain(required ? "proxy.packs-prompt" : "proxy.packs-prompt-optional") : MiniMessage.miniMessage().deserialize(p);
         boolean wantHost = c.bool("proxy.packs.host.enabled", false);
         address = c.string("proxy.packs.host.address", "").trim();
-        if (wantHost && !host.installed()) {
+        // UcucraftTickets picks up the Telegram updates on the same port.
+        boolean wantRelay = c.bool("telegram.forward.pickup", false);
+        if ((wantHost || wantRelay) && !host.installed()) {
             // Velocity reads its connection setup only when it binds the port, right after startup.
             if (started) plugin.logger().warning("proxy.packs.host takes effect after a proxy restart.");
             else host.install(plugin.proxy(), plugin.logger());

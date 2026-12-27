@@ -26,6 +26,8 @@ final class PackHost {
 
     /** The packs players may download, by hash: each pack's current and previous version. */
     private final Map<String, byte[]> byHash = new ConcurrentHashMap<>();
+    /** Other answers by request target (path and query), null for those it doesn't serve. */
+    private volatile java.util.function.Function<String, Answer> routes = t -> null;
     private boolean installed;
 
     /** Hooks into the proxy's connection setup; false (with the reason logged) when Velocity has changed. */
@@ -43,7 +45,7 @@ final class PackHost {
                 protected void initChannel(Channel ch) {
                     // Velocity's own setup runs as soon as it is added; the sniffer then goes in front of it.
                     ch.pipeline().addLast(original);
-                    ch.pipeline().addFirst(NAME, new Sniffer(byHash::get));
+                    ch.pipeline().addFirst(NAME, new Sniffer(line -> answer(line, byHash::get, routes)));
                 }
             };
             holder.getClass().getMethod("set", ChannelInitializer.class).invoke(holder, wrapped);
@@ -57,6 +59,11 @@ final class PackHost {
 
     boolean installed() {
         return installed;
+    }
+
+    /** Serves other GET requests: routes answers a request target, or null to leave it. */
+    void route(java.util.function.Function<String, Answer> routes) {
+        this.routes = routes;
     }
 
     void put(String hash, byte[] bytes) {
@@ -75,11 +82,19 @@ final class PackHost {
 
     /** The answer to a request line, or to a missing or oversized request when line is null. */
     static Answer answer(String line, java.util.function.Function<String, byte[]> packs) {
+        return answer(line, packs, t -> null);
+    }
+
+    static Answer answer(String line, java.util.function.Function<String, byte[]> packs, java.util.function.Function<String, Answer> routes) {
         if (line == null) return Answer.text(400, "Bad Request");
         String[] parts = line.split(" ");
         if (parts.length < 2) return Answer.text(400, "Bad Request");
         boolean head = parts[0].equals("HEAD");
         if (!head && !parts[0].equals("GET")) return Answer.text(405, "Method Not Allowed");
+        if (!head) {
+            Answer routed = routes.apply(parts[1]);
+            if (routed != null) return routed;
+        }
         String path = parts[1];
         int query = path.indexOf('?');
         if (query >= 0) path = path.substring(0, query);
@@ -100,6 +115,13 @@ final class PackHost {
             String head = "HTTP/1.1 " + code + " " + reason + "\r\nContent-Type: text/plain\r\nContent-Length: " + body.length + "\r\nConnection: close\r\n\r\n";
             return new Answer(head.getBytes(StandardCharsets.US_ASCII), body);
         }
+
+        /** A private answer that nothing between may keep. */
+        static Answer of(int code, String reason, byte[] body) {
+            String head = "HTTP/1.1 " + code + " " + reason + "\r\nContent-Type: application/octet-stream\r\nContent-Length: " + body.length
+                + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+            return new Answer(head.getBytes(StandardCharsets.US_ASCII), body);
+        }
     }
 
     /** The request line of a complete request head, without its line break. */
@@ -110,12 +132,13 @@ final class PackHost {
 
     /** Sits first in a new connection's pipeline until it knows whether a web request or a player came. */
     static final class Sniffer extends ChannelInboundHandlerAdapter {
-        private final java.util.function.Function<String, byte[]> packs;
+        /** The answer to a request line, or to a missing or oversized request when it is null. */
+        private final java.util.function.Function<String, Answer> respond;
         private ByteBuf held;
         private boolean http, answered;
 
-        Sniffer(java.util.function.Function<String, byte[]> packs) {
-            this.packs = packs;
+        Sniffer(java.util.function.Function<String, Answer> respond) {
+            this.respond = respond;
         }
 
         @Override
@@ -161,7 +184,7 @@ final class PackHost {
             String head = held.toString(held.readerIndex(), Math.min(length, MAX_HEAD), StandardCharsets.ISO_8859_1);
             int end = head.indexOf("\r\n\r\n");
             if (end < 0 && length < MAX_HEAD) return;
-            Answer answer = answer(end < 0 ? null : requestLine(head), packs);
+            Answer answer = respond.apply(end < 0 ? null : requestLine(head));
             release();
             answered = true;
             ctx.channel().config().setAutoRead(false);

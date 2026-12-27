@@ -26,7 +26,7 @@ public final class TelegramBot {
     private volatile String username;
     private volatile long lastPoll;
     private Thread thread;
-    private volatile TelegramForward forward;
+    private volatile TelegramRelay forward;
     private volatile Predicate<JsonObject> forLogin = u -> true;
 
     public TelegramBot(TelegramApi api, Handler handler, Logger logger) {
@@ -36,8 +36,8 @@ public final class TelegramBot {
     }
 
     /** Passes on the updates {@code forLogin} turns down; null stops passing them on. */
-    public void forward(TelegramForward forward, Predicate<JsonObject> forLogin) {
-        TelegramForward old = this.forward;
+    public void forward(TelegramRelay forward, Predicate<JsonObject> forLogin) {
+        TelegramRelay old = this.forward;
         this.forLogin = forLogin;
         this.forward = forward;
         api.receiveEverything(forward != null);
@@ -115,7 +115,7 @@ public final class TelegramBot {
     }
 
     private void dispatch(JsonObject update) {
-        TelegramForward f = forward;
+        TelegramRelay f = forward;
         if (f != null && !forLogin.test(update)) {
             f.forward(update);
             return;

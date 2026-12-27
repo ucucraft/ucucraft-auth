@@ -31,7 +31,9 @@ public final class LobbyHost {
     /** The messages the lobby shows, under hub. in the language files. */
     public static final List<String> TEXTS = List.of("title", "subtitle", "spear", "spear-lore", "wind", "wind-lore", "compass", "compass-lore", "menu", "menu-go", "menu-closed", "start-menu", "start-go", "start-recommended", "start-keep", "start-keep-lore",
         "classic-sign", "wind-sign", "finish-sign", "classic-start", "wind-start", "checkpoint", "finish", "finish-best",
-        "classic-record", "wind-record", "classic-board", "wind-board", "board-empty", "board-line-1", "board-line-2", "board-line-3", "board-line", "run-left", "run-toys");
+        "classic-record", "wind-record", "classic-board", "wind-board", "board-empty", "board-line-1", "board-line-2", "board-line-3", "board-line", "run-left", "run-toys",
+        "arena-sign", "arena-title", "arena-sword", "arena-sword-lore", "arena-leave", "arena-leave-lore", "arena-start", "arena-alone",
+        "arena-beat", "arena-pushed", "arena-fled", "arena-fell", "arena-streak", "arena-board", "arena-board-empty");
 
     private final ProxyAuth plugin;
     private volatile AutoCloseable running;
@@ -71,6 +73,13 @@ public final class LobbyHost {
             s.put("start", (BiConsumer<UUID, String>) plugin::start);
             s.put("may-keep", (Function<UUID, Boolean>) plugin::mayKeep);
             s.put("hooks", hooks);
+            if (c.bool("proxy.lobby.voice.enabled", false)) {
+                s.put("voice-port", c.integer("proxy.lobby.voice.port", 24454));
+                s.put("voice-bind", c.string("proxy.lobby.voice.bind", "0.0.0.0"));
+                s.put("voice-host", c.string("proxy.lobby.voice.host", ""));
+                if (c.get("proxy.lobby.voice.distance") instanceof Number n) s.put("voice-distance", n);
+                s.put("may-speak", (Function<UUID, Boolean>) plugin::maySpeak);
+            }
             loader = new URLClassLoader("ucucraft-lobby", unpack(), ClassLoader.getPlatformClassLoader());
             Thread thread = Thread.currentThread();
             ClassLoader before = thread.getContextClassLoader();

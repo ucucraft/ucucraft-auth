@@ -134,6 +134,18 @@ proxy:
     # Let players who have not logged in yet talk in the lobby, marked as such. What looks like a
     # password is not shown.
     guest-chat: true
+    # Voice chat in the lobby for players with the Simple Voice Chat mod (2.6.x), heard by those
+    # nearby. Players speak once they have logged in; before that they only listen. The game servers
+    # keep their own, set voice_host there to their own address. Open the port for UDP in the
+    # firewall. Needs a proxy restart.
+    voice:
+      enabled: false
+      port: 24454
+      bind: "0.0.0.0"
+      # The address the mod connects to. Empty for the one the player joined with.
+      host: ""
+      # Blocks a voice carries; a whisper carries half as far.
+      distance: 48
     # A vanilla world folder (with region/) in this plugin's folder to use as the lobby. Missing: the
     # End hub around 0 0, with two parkour courses.
     world: "lobby-world"

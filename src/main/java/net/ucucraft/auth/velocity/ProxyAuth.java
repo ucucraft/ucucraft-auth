@@ -360,6 +360,11 @@ public final class ProxyAuth implements Host {
         return returning.contains(player);
     }
 
+    /** Whether others hear this player on the lobby's voice chat: anybody can join with any name, so only after logging in. Any thread. */
+    boolean maySpeak(UUID player) {
+        return !core.waiting(player);
+    }
+
     /** The player picked a starting place in the lobby, or none to stay where they were. Any thread. */
     void start(UUID player, String place) {
         later(() -> router.start(player, place));

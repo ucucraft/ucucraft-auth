@@ -110,6 +110,25 @@ Checked so far on a Mac with two vanilla 26.4 clients, a scratch game server, It
 - [ ] The lobby built for 26.4.1 against a 26.4.1 client and game server (only the 26.4 build was tried)
 - [ ] Paper on its own (no proxy) still registers, logs in, hides the inventory and gives it back: since the login code moved into AuthCore only the unit tests have run there
 
+### Voice chat in the lobby
+
+**Kind:** Needs testing · **Environment:** the live lobby with `proxy.lobby.voice.enabled`, two real 26.4.1 clients with Simple Voice Chat 2.6.28
+
+- [ ] Two logged-in players hear each other, quieter with distance, and a whisper only close by
+- [ ] A player who hasn't logged in hears others and isn't heard
+- [ ] Going to main and back with `/lobby` connects the voice chat each time, to the right server
+- [ ] A NeoForge client connects as well as a Fabric one
+
+### The lobby's sword arena
+
+**Kind:** Needs testing · **Environment:** the live lobby, two or more real 26.4.1 clients
+
+- [ ] Hits, critical hits and knockback feel like vanilla, also at a ping of 100 ms or more
+- [ ] Players can be knocked through the gaps, and the win goes to whoever hit them
+- [ ] The spear, wind charges and compass come back in the player's own slots after the feather
+- [ ] Wind charges thrown from the plaza don't move fighters
+- [ ] The island, the sign and the board look right, and the armour bar shows full diamond
+
 ### The End hub with a real client · #11
 
 **Kind:** Needs testing · **Environment:** real 26.4 client on the lobby (headless bots can't move or aim)

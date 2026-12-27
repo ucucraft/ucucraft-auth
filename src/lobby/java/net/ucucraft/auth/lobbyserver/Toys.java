@@ -7,6 +7,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.kyori.adventure.sound.Sound;
 import net.minestom.server.component.DataComponents;
 import net.minestom.server.coordinate.Pos;
@@ -76,12 +77,15 @@ final class Toys {
     private final ItemStack spear, wind, compass;
     private final Motion motion;
     private final Parkour parkour;
+    private final Predicate<Player> busy;
     /** What the compass does. */
     private final Consumer<Player> play;
     /** When each player may use each toy again, by "slot uuid". */
     private final Map<String, Long> ready = new ConcurrentHashMap<>();
 
-    Toys(Texts texts, Motion motion, Parkour parkour, Consumer<Player> play) {
+    /** busy players hold other things, which these leave alone. */
+    Toys(Texts texts, Motion motion, Parkour parkour, Predicate<Player> busy, Consumer<Player> play) {
+        this.busy = busy;
         this.motion = motion;
         this.parkour = parkour;
         this.play = play;
@@ -115,8 +119,9 @@ final class Toys {
         return inventory.getItemStack(offhand).material() == material ? offhand : -1;
     }
 
-    /** Remembers how the player arranged the items, for their next visit. */
-    private void remember(Player p) {
+    /** Remembers how the player arranged the items, for the next time they get them. */
+    void remember(Player p) {
+        putBack(p);
         Map<Material, Integer> layout = new HashMap<>();
         for (ItemStack item : kit().values()) {
             int slot = find(p.getInventory(), item.material());
@@ -180,11 +185,10 @@ final class Toys {
         events.addListener(PlayerTickEvent.class, e -> {
             Player p = e.getPlayer();
             charge(p).tick(p.getItemInMainHand().material());
-            if (p.getAliveTicks() % 20 == 0) restore(p);
+            if (p.getAliveTicks() % 20 == 0 && !busy.test(p)) restore(p);
         });
         events.addListener(PlayerDisconnectEvent.class, e -> {
-            putBack(e.getPlayer());
-            remember(e.getPlayer());
+            if (!busy.test(e.getPlayer())) remember(e.getPlayer());
             charges.remove(e.getPlayer().getUuid());
             for (int slot : new int[] {WIND, COMPASS}) ready.remove(slot + " " + e.getPlayer().getUuid());
             motion.forget(e.getPlayer());
@@ -206,7 +210,7 @@ final class Toys {
     private void blow(Player p) {
         parkour.usedToy(p);
         Pos eye = p.getPosition().add(0, p.getEyeHeight(), 0);
-        new WindCharge(p, motion).setInstance(p.getInstance(), eye);
+        new WindCharge(p, motion, busy).setInstance(p.getInstance(), eye);
         p.getInstance().playSound(Sound.sound(SoundEvent.ENTITY_WIND_CHARGE_THROW, Sound.Source.PLAYER, 0.5f, 0.5f), p.getPosition());
     }
 

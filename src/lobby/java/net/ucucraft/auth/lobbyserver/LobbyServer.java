@@ -50,12 +50,16 @@ public final class LobbyServer {
      * records (the file for the parkour times), texts (the hub.* messages by key), menu (a Function from a player's UUID to the servers on offer:
      * maps with id, title, lore, icon and open) play (a BiConsumer of the UUID and the chosen id),
      * starts (a Supplier of the places to start from, maps like menu's), start (a BiConsumer of the UUID and the chosen place, empty to stay where they were),
-     * may-keep (a Function from the UUID to whether they may) and
+     * may-keep (a Function from the UUID to whether they may),
+     * voice-port (UDP, for the Simple Voice Chat mod; 0 for none), voice-bind, voice-host, voice-distance,
+     * may-speak (a Function from the UUID to whether others hear them there) and
      * hooks (a map the lobby puts offer-starts in, a Consumer of the UUID to show those places to).
      * Returns what stops it.
      */
     @SuppressWarnings("removal") // AnvilLoader(Path): its replacement needs the dimension key, the overworld here.
     public static AutoCloseable start(Map<String, Object> settings) {
+        // The arena allows for the way to the server, which Minestom's own check does not.
+        System.setProperty("minestom.enforce-entity-interaction-range", "false");
         MinecraftServer server = MinecraftServer.init(new Auth.Velocity(str(settings, "secret", "")));
         MinecraftServer.setBrandName(str(settings, "brand", "UCUCraft"));
 
@@ -103,7 +107,15 @@ public final class LobbyServer {
         Records records = new Records(settings.get("records") == null ? null : Path.of(str(settings, "records", "")));
         Boards boards = new Boards(texts, records);
         Parkour parkour = new Parkour(plan, texts, records, boards);
-        Toys toys = new Toys(texts, motion, parkour, servers::open);
+        Arena[] ring = new Arena[1];
+        Toys toys = new Toys(texts, motion, parkour, p -> ring[0].in(p), servers::open);
+        HubPlan.Pad gate = plan.arena.entry();
+        Pos exit = new Pos(gate.x() - 1.5, HubPlan.TOP + 1, gate.z() - 3.5, 150, 0);
+        Arena arena = ring[0] = new Arena(plan.arena, texts, records, boards, exit, p -> {
+            parkour.stop(p);
+            motion.forget(p);
+            toys.remember(p);
+        }, toys::give);
 
         GlobalEventHandler events = MinecraftServer.getGlobalEventHandler();
         events.addListener(AsyncPlayerConfigurationEvent.class, e -> {
@@ -118,6 +130,7 @@ public final class LobbyServer {
         events.addListener(PlayerMoveEvent.class, e -> {
             Player p = e.getPlayer();
             Pos to = e.getNewPosition();
+            if (!custom && arena.moved(p, to, e.isOnGround())) return;
             if (to.y() < floor) {
                 Pos back = custom ? null : parkour.back(p);
                 motion.forget(p);
@@ -131,6 +144,13 @@ public final class LobbyServer {
         events.addListener(PlayerDisconnectEvent.class, e -> parkour.stop(e.getPlayer()));
         servers.listen(events);
         toys.listen(events);
+        // After the toys: they ask it who is fighting, also about someone on the way out.
+        if (!custom) arena.listen(events);
+        int voicePort = (int) num(settings, "voice-port", 0);
+        @SuppressWarnings("unchecked")
+        Function<UUID, Boolean> maySpeak = settings.get("may-speak") instanceof Function<?, ?> f ? (Function<UUID, Boolean>) f : id -> true;
+        AutoCloseable voice = voicePort <= 0 ? () -> { } : Voice.start(events, str(settings, "voice-bind", "0.0.0.0"), voicePort,
+                str(settings, "voice-host", ""), num(settings, "voice-distance", 48), maySpeak);
 
         int sx = (int) Math.floor(spawn.x()) >> 4, sz = (int) Math.floor(spawn.z()) >> 4;
         for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) world.loadChunk(sx + x, sz + z).join();
@@ -141,7 +161,10 @@ public final class LobbyServer {
         }
 
         server.start(str(settings, "host", "127.0.0.1"), (int) num(settings, "port", 30066));
-        return MinecraftServer::stopCleanly;
+        return () -> {
+            voice.close();
+            MinecraftServer.stopCleanly();
+        };
     }
 
     private static void fixTime(InstanceContainer world, long time) {

@@ -1,5 +1,6 @@
 package net.ucucraft.auth.lobbyserver;
 
+import java.util.function.Predicate;
 import net.kyori.adventure.sound.Sound;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.coordinate.Vec;
@@ -19,13 +20,16 @@ final class WindCharge extends Entity {
 
     private final Player thrower;
     private final Motion motion;
+    /** Players the wind leaves alone: a fight is no place for it. */
+    private final Predicate<Player> spared;
     private final Vec direction;
     private int age;
 
-    WindCharge(Player thrower, Motion motion) {
+    WindCharge(Player thrower, Motion motion, Predicate<Player> spared) {
         super(EntityType.WIND_CHARGE);
         this.thrower = thrower;
         this.motion = motion;
+        this.spared = spared;
         this.direction = thrower.getPosition().direction();
         hasPhysics = false;
         setNoGravity(true);
@@ -57,7 +61,7 @@ final class WindCharge extends Entity {
 
     private boolean touches(Instance world, Pos at) {
         for (Player p : world.getPlayers()) {
-            if (p == thrower) continue;
+            if (p == thrower || spared.test(p)) continue;
             Pos o = p.getPosition();
             if (Math.abs(at.x() - o.x()) < 0.5 && Math.abs(at.z() - o.z()) < 0.5 && at.y() > o.y() - 0.2 && at.y() < o.y() + 2) return true;
         }
@@ -67,7 +71,7 @@ final class WindCharge extends Entity {
     private void burst(Instance world, Pos at) {
         for (Player p : world.getPlayers()) {
             double distance = p.getPosition().distance(at) / REACH;
-            if (distance > 1) continue;
+            if (distance > 1 || spared.test(p)) continue;
             Vec away = p.getPosition().add(0, p.getEyeHeight(), 0).sub(at).asVec();
             if (away.isZero()) continue;
             motion.push(p, away.normalize().mul((1 - distance) * STRENGTH));

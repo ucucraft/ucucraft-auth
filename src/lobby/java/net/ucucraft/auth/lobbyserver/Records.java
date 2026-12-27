@@ -16,7 +16,7 @@ import java.util.logging.Logger;
 
 /**
  * Every player's best parkour times, kept in a file so they outlive the proxy: one line for each,
- * {@code <course>.<uuid>=<milliseconds> <name>}. JDK types only, so tests can load it.
+ * {@code <course>.<uuid>=<milliseconds> <name>}, or minus the points in the arena. JDK types only, so tests can load it.
  */
 final class Records {
 
@@ -71,6 +71,13 @@ final class Records {
         times(course).put(player, new Time(player, name, millis));
         save();
         return true;
+    }
+
+    /** One more point for the player in a game where the most win. Kept below zero, so that the best still comes first. */
+    synchronized void point(String game, UUID player, String name) {
+        Time own = times(game).get(player);
+        times(game).put(player, new Time(player, name, (own == null ? 0 : own.millis()) - 1));
+        save();
     }
 
     private void save() {

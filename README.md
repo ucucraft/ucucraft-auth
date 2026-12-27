@@ -87,14 +87,20 @@ With `proxy.starts.map` on, the menu is a pixel map of the Sundered Sea and play
 
 Everyone in the lobby can chat, also players who have not logged in yet (`proxy.lobby.guest-chat`), so someone stuck at the login can ask for help. Their messages carry `[not logged in]`, since anybody can join with any name. A message that could hold a password (a long single word, letters mixed with digits, the login commands without their slash) is shown to nobody, and its sender is told why.
 
+### Voice chat in the lobby
+
+With `proxy.lobby.voice.enabled`, players who have the [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) mod (2.6.x, protocol 20) hear each other in the lobby too, without groups. The lobby speaks the mod's protocol itself, since the mod has no Minestom version. Players who haven't logged in yet can listen but are not heard. Open `proxy.lobby.voice.port` (24454) for **UDP** in the firewall. The game servers keep their own voice chat plugin, and each needs `voice_host` set to its own public address (with the port, if it isn't the one in `port`): left empty, the mod would look for it at the proxy. When the mod moves to a new protocol (2.7), the lobby logs it and those players have no voice in the lobby until this is updated.
+
 ### The End hub
 
-The built-in lobby is a plaza on an End island, with the End's sky, obsidian spires and floating signs. Everyone holds an unbreakable spear with Lunge III, wind charges that never run out (both push as in vanilla), and the compass. Players can rearrange these items, and the lobby remembers each player's layout until it restarts. Nobody takes damage, and a fall leads back to the plaza.
+The built-in lobby is a plaza on an End island, with the End's sky, obsidian spires and floating signs. Everyone holds an unbreakable spear with Lunge III, wind charges that never run out (both push as in vanilla), and the compass. Players can rearrange these items, and the lobby remembers each player's layout until it restarts. Nobody takes damage outside the sword arena, and a fall leads back to the plaza.
 
 - **Parkour** (east side): 44 sprint jumps up around the island. Using the spear or a wind charge ends the run.
 - **Wind Run** (west side): wide gaps for the spear and high ledges for wind charges.
 
 A run starts on leaving the first platform. The experience level counts the seconds, a fall goes back to the last checkpoint, and the ten best times of each course float over the plaza. Every player's best is kept in `parkour-times.properties` in the plugin folder.
+
+- **Sword Arena** (the ice island in the logo's colours, south-east): step on the plate between the two ice pillars, or land on the island, to join. Everyone fights everyone with a diamond sword in diamond armour by vanilla's rules: attack charge, critical hits, sprint knockback, a moment of immunity after each hit (no sweeping). Pushing someone through a gap in the wall counts as a win, and so does their leaving within ten seconds of your hit. Whoever loses starts again at once, glowing and safe for two seconds or until they strike. A win heals, and the experience level shows wins in a row. The feather leads back to the plaza. The most wins are shown by the plate and kept in `parkour-times.properties` too.
 
 ### Opening a new world with parties
 

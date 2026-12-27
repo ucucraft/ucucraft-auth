@@ -7,7 +7,7 @@ import java.util.Map;
 
 /**
  * Where everything in the built-in hub stands: an End island with a plaza, obsidian spires around
- * it and two parkour courses. Only JDK types, so tests can check that every jump can be made.
+ * it, two parkour courses and the sword arena, an ice island in the logo's colours. Only JDK types, so tests can check that every jump can be made.
  */
 final class HubPlan {
 
@@ -30,6 +30,14 @@ final class HubPlan {
     /** The first pad is the start and the last the finish. */
     record Course(String id, boolean toys, List<Pad> pads) {}
 
+    /** The sword arena: a round floor, the plate that leads there and where fighters start (their feet). */
+    record Arena(int x, int z, int radius, Pad entry, List<Cell> starts) {
+        /** Whether feet at this place stand on its floor. */
+        boolean holds(double px, double py, double pz) {
+            return Math.abs(py - (TOP + 1)) < 1.6 && Math.hypot(px - x - 0.5, pz - z - 0.5) < radius + 1;
+        }
+    }
+
     static final int TOP = 64;
     static final int RADIUS = 26;
     static final int PLAZA = 13;
@@ -39,6 +47,7 @@ final class HubPlan {
     final List<Cell> crystals = new ArrayList<>();
     final Course classic;
     final Course wind;
+    final Arena arena;
 
     HubPlan() {
         island();
@@ -47,6 +56,7 @@ final class HubPlan {
         wind = wind();
         build(classic, "minecraft:purpur_block", "minecraft:pearlescent_froglight");
         build(wind, "minecraft:end_stone_bricks", "minecraft:verdant_froglight");
+        arena = arena();
     }
 
     List<Course> courses() {
@@ -164,6 +174,108 @@ final class HubPlan {
                 last ? 3 : i % 4 == 3 ? 2 : 1, last || i % 4 == 3));
         }
         return new Course("wind", true, pads);
+    }
+
+    // ------------------------------------------------------------------ the arena
+
+    private static final String ICE = "minecraft:packed_ice", DEEP_ICE = "minecraft:blue_ice", SNOW = "minecraft:snow_block",
+        DARK = "minecraft:polished_blackstone_bricks", LEAVES = "minecraft:flowering_azalea_leaves[persistent=true]";
+
+    /** Between two spires, past the parkour, straight ahead from the plate: the logo as an island. */
+    private Arena arena() {
+        int cx = 29, cz = 50, radius = 13;
+        for (int x = -radius - 2; x <= radius + 2; x++) {
+            for (int z = -radius - 2; z <= radius + 2; z++) {
+                double r = Math.hypot(x, z);
+                if (r > radius + 1.5) continue;
+                boolean rim = r > radius;
+                set(cx + x, TOP, cz + z, rim ? DARK : floor(x, z));
+                // Glass on top, so that nobody slides on the ice that shows through it.
+                String under = letter(x, z) && (Math.floorMod(x, 4) == 0 && Math.floorMod(z, 3) == 0) ? "minecraft:sea_lantern" : z > 0 ? ICE : DEEP_ICE;
+                set(cx + x, TOP - 1, cz + z, rim ? DARK : under);
+                // Blackstone below, then ice that ends in icicles.
+                int depth = 2 + (int) (Math.sqrt(1 - r / (radius + 2)) * 5);
+                for (int y = 2; y <= depth; y++) set(cx + x, TOP - y, cz + z, DARK);
+                double drip = Math.sin(x * 1.9 + z * 0.7) + Math.cos(z * 2.3 - x * 0.9);
+                int ice = drip > 1.35 ? 5 + (int) ((1 - r / (radius + 2)) * 9) : drip > 0.6 ? 2 : 1;
+                for (int y = 1; y <= ice; y++) set(cx + x, TOP - depth - y, cz + z, y * 2 > ice ? DEEP_ICE : ICE);
+            }
+        }
+        // A broken wall with snow on it: the gaps are there to be pushed through.
+        for (int x = -radius - 2; x <= radius + 2; x++) {
+            for (int z = -radius - 2; z <= radius + 2; z++) {
+                double r = Math.hypot(x, z);
+                if (r <= radius || r > radius + 1.5) continue;
+                int part = (int) Math.floor((Math.toDegrees(Math.atan2(z, x)) + 360 + 11.25) / 22.5) % 16;
+                if (part % 2 == 1) continue;
+                set(cx + x, TOP + 1, cz + z, part % 4 == 0 ? LEAVES : ICE);
+                set(cx + x, TOP + 2, cz + z, part % 4 == 0 && (x + z) % 2 == 0 ? LEAVES : "minecraft:snow[layers=" + (3 + Math.floorMod(x * 5 + z * 3, 4)) + "]");
+            }
+        }
+        for (int i = 0; i < 4; i++) {
+            double a = Math.PI / 2 * i + Math.PI / 4;
+            int x = cx + (int) Math.round(Math.cos(a) * (radius + 1)), z = cz + (int) Math.round(Math.sin(a) * (radius + 1));
+            for (int y = 1; y <= 3; y++) set(x, TOP + y, z, DARK);
+            set(x, TOP + 4, z, "minecraft:sea_lantern");
+            set(x, TOP + 5, z, "minecraft:snow[layers=4]");
+        }
+        // The crown of crystals over the letter, behind it as seen from the plaza.
+        double[][] crystals = {{90, 19, 15, 2.6}, {77, 19, 10, 1.9}, {103, 19, 10, 1.9}, {64, 18.5, 7, 1.5}, {116, 18.5, 7, 1.5}, {52, 18, 4, 1.2}, {128, 18, 4, 1.2}};
+        for (double[] c : crystals) {
+            double a = Math.toRadians(c[0]);
+            crystal(cx + Math.cos(a) * c[1], cz + Math.sin(a) * c[1], c[2], c[3], (c[0] - 90) / 60);
+        }
+        List<Cell> starts = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            double a = Math.PI / 4 * i;
+            starts.add(new Cell(cx + (int) Math.round(Math.cos(a) * 9), TOP + 1, cz + (int) Math.round(Math.sin(a) * 9)));
+        }
+        return new Arena(cx, cz, radius, gate(), List.copyOf(starts));
+    }
+
+    /** The logo's U, eleven wide and thirteen high, its top away from the plaza. */
+    private static boolean letter(int x, int z) {
+        return Math.abs(x) <= 5 && Math.abs(z) <= 6 && (Math.abs(x) >= 3 || z <= -4);
+    }
+
+    /** The letter from snow at the top to deep blue at the bottom, on the logo's black. */
+    private static String floor(int x, int z) {
+        if (!letter(x, z)) return (x + z) % 2 == 0 ? "minecraft:polished_blackstone" : DARK;
+        if (z == 6 || z == 5 && Math.abs(x) != 4 || z == 4 && Math.abs(x) == 5) return SNOW;
+        return z > -4 ? "minecraft:light_blue_stained_glass" : "minecraft:blue_stained_glass";
+    }
+
+    /** One tapering crystal, leaning outwards, with as much of it below the edge as an icicle. */
+    private void crystal(double x, double z, double height, double width, double lean) {
+        for (int y = -(int) (height * 0.6); y <= height; y++) {
+            double r = y < 0 ? width * (1 + y / (height * 0.6 + 1)) : y < height * 0.55 ? width : width * (1 - (y - height * 0.55) / (height * 0.45 + 1));
+            double sx = x - lean * y * 0.35, sz = z;
+            for (int bx = (int) Math.floor(sx - r); bx <= sx + r; bx++) {
+                for (int bz = (int) Math.floor(sz - r); bz <= sz + r; bz++) {
+                    if (Math.abs(bx - sx) + Math.abs(bz - sz) > r + 0.35) continue;
+                    // Light on one face and dark on the other, as drawn in the logo.
+                    double face = (bx - sx) - (bz - sz) * 0.4;
+                    set(bx, TOP + y, bz, y > height * 0.82 ? SNOW : face > 0.4 ? ICE : DEEP_ICE);
+                }
+            }
+        }
+    }
+
+    /** The plate at the plaza's edge that leads to the arena, between two small pillars of ice. */
+    private Pad gate() {
+        Pad pad = new Pad(11, TOP, 19, 1, false);
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) set(pad.x() + x, TOP, pad.z() + z, x == 0 && z == 0 ? "minecraft:sea_lantern" : "minecraft:light_blue_stained_glass");
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) set(pad.x() + x, TOP - 1, pad.z() + z, ICE);
+        set(pad.x(), TOP + 1, pad.z(), "minecraft:light_weighted_pressure_plate");
+        for (int side : new int[] {-1, 1}) {
+            int x = pad.x() - side * 2, z = pad.z() + side;
+            set(x, TOP, z, DARK);
+            set(x, TOP + 1, z, DARK);
+            for (int y = 2; y <= 4; y++) set(x, TOP + y, z, y == 4 ? ICE : DEEP_ICE);
+            set(x, TOP + 5, z, "minecraft:snow[layers=5]");
+            set(x - side, TOP + 1, z, LEAVES);
+        }
+        return pad;
     }
 
     private void build(Course course, String block, String light) {

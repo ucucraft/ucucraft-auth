@@ -21,7 +21,6 @@ import net.minestom.server.world.clock.WorldClock;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -108,21 +107,13 @@ public final class LobbyServer {
         Records records = new Records(settings.get("records") == null ? null : Path.of(str(settings, "records", "")));
         Boards boards = new Boards(texts, records);
         Parkour parkour = new Parkour(plan, texts, records, boards);
-        List<Arena> arenas = new ArrayList<>();
-        Toys toys = new Toys(texts, motion, parkour, p -> fightOf(arenas, p) != null, (from, to) -> {
-            Arena fight = fightOf(arenas, from);
-            return fight == fightOf(arenas, to) && (fight == null || from == to || fight.open(to));
-        }, (from, to) -> {
-            Arena fight = fightOf(arenas, from);
-            if (fight != null) fight.pushed(from, to);
-        }, servers::open);
-        for (HubPlan.Arena a : plan.arenas()) {
-            arenas.add(new Arena(a, a == plan.mace ? Arena.MACE : Arena.SWORD, texts, records, boards, motion, p -> {
-                parkour.stop(p);
-                motion.forget(p);
-                toys.remember(p);
-            }, toys::give));
-        }
+        Arena[] ring = new Arena[1];
+        Toys toys = new Toys(texts, motion, parkour, p -> ring[0].in(p), servers::open);
+        Arena arena = ring[0] = new Arena(plan.arena, texts, records, boards, p -> {
+            parkour.stop(p);
+            motion.forget(p);
+            toys.remember(p);
+        }, toys::give);
 
         GlobalEventHandler events = MinecraftServer.getGlobalEventHandler();
         events.addListener(AsyncPlayerConfigurationEvent.class, e -> {
@@ -137,15 +128,7 @@ public final class LobbyServer {
         events.addListener(PlayerMoveEvent.class, e -> {
             Player p = e.getPlayer();
             Pos to = e.getNewPosition();
-            if (!custom) {
-                // Whoever fights is in that fight wherever they fly, also over the other arena.
-                Arena fight = fightOf(arenas, p);
-                if (fight != null) {
-                    fight.moved(p, to, e.isOnGround());
-                    return;
-                }
-                for (Arena a : arenas) if (a.moved(p, to, e.isOnGround())) return;
-            }
+            if (!custom && arena.moved(p, to, e.isOnGround())) return;
             if (to.y() < floor) {
                 Pos back = custom ? null : parkour.back(p);
                 motion.forget(p);
@@ -161,7 +144,7 @@ public final class LobbyServer {
         new HealthTag(texts.of("health")).listen(events);
         toys.listen(events);
         // After the toys: they ask it who is fighting, also about someone on the way out.
-        if (!custom) arenas.forEach(a -> a.listen(events));
+        if (!custom) arena.listen(events);
         int voicePort = (int) num(settings, "voice-port", 0);
         @SuppressWarnings("unchecked")
         Function<UUID, Boolean> maySpeak = settings.get("may-speak") instanceof Function<?, ?> f ? (Function<UUID, Boolean>) f : id -> true;
@@ -169,7 +152,7 @@ public final class LobbyServer {
                 str(settings, "voice-host", ""), num(settings, "voice-distance", 48), maySpeak);
 
         int sx = (int) Math.floor(spawn.x()) >> 4, sz = (int) Math.floor(spawn.z()) >> 4;
-        for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) world.loadChunk(sx + x, sz + z).join();
+        for (int x = -5; x <= 5; x++) for (int z = -5; z <= 7; z++) world.loadChunk(sx + x, sz + z).join();
         if (!custom) {
             hub.decorate(world, texts);
             boards.put(world, plan);
@@ -181,12 +164,6 @@ public final class LobbyServer {
             voice.close();
             MinecraftServer.stopCleanly();
         };
-    }
-
-    /** The arena the player fights in, or null. */
-    private static Arena fightOf(List<Arena> arenas, Player p) {
-        for (Arena a : arenas) if (a.in(p)) return a;
-        return null;
     }
 
     private static void fixTime(InstanceContainer world, long time) {

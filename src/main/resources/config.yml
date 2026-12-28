@@ -147,7 +147,7 @@ proxy:
       # Blocks a voice carries; a whisper carries half as far.
       distance: 48
     # A vanilla world folder (with region/) in this plugin's folder to use as the lobby. Missing: the
-    # built-in snowy hub around 0 0, with two parkour courses and the sword and mace arenas.
+    # built-in snowy hub around 0 0, with two parkour courses and the arena.
     world: "lobby-world"
     spawn-x: 0.5
     spawn-y: 65

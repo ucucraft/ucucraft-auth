@@ -34,15 +34,6 @@ final class Motion {
         p.setVelocity(speed.mul(20));
     }
 
-    /** Sends the player up at this speed, keeping their way along the ground: vanilla's smash stops the fall first. */
-    synchronized void launch(Player p, double up) {
-        long now = System.currentTimeMillis();
-        Last l = last.get(p);
-        Vec speed = (l == null || now - l.at() > STILL_MILLIS ? Vec.ZERO : l.speed()).withY(up);
-        last.put(p, new Last(speed, now));
-        p.setVelocity(speed.mul(20));
-    }
-
     synchronized void forget(Player p) {
         last.remove(p);
     }

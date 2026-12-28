@@ -6,18 +6,16 @@ import java.nio.file.Path;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class ArenaTest {
     private final HubPlan plan = new HubPlan();
+    private final HubPlan.Arena arena = plan.arena;
 
     private String at(int x, int y, int z) {
         return plan.blocks.get(new HubPlan.Cell(x, y, z));
     }
 
-    @ParameterizedTest @ValueSource(booleans = {false, true}) void theFloorIsWholeClearAndNotSlippery(boolean mace) {
-        HubPlan.Arena arena = mace ? plan.mace : plan.arena;
+    @Test void theFloorIsWholeClearAndNotSlippery() {
         for (int x = -arena.radius(); x <= arena.radius(); x++)
             for (int z = -arena.radius(); z <= arena.radius(); z++) {
                 if (Math.hypot(x, z) > arena.radius()) continue;
@@ -28,31 +26,26 @@ class ArenaTest {
             }
     }
 
-    @ParameterizedTest @ValueSource(booleans = {false, true}) void fightersStartOnTheFloorAndTheWallHasGaps(boolean mace) {
-        HubPlan.Arena arena = mace ? plan.mace : plan.arena;
+    @Test void fightersStartOnTheFloorAndTheWallHasGaps() {
         for (HubPlan.Cell c : arena.starts()) assertTrue(arena.holds(c.x() + 0.5, c.y(), c.z() + 0.5));
         int gaps = 0, walls = 0;
         for (int d = 0; d < 360; d++) {
             double a = Math.toRadians(d);
-            if (at(arena.x() + (int) Math.round(Math.cos(a) * 14), HubPlan.TOP + 1, arena.z() + (int) Math.round(Math.sin(a) * 14)) == null) gaps++;
+            if (at(arena.x() + (int) Math.round(Math.cos(a) * (arena.radius() + 1)), HubPlan.TOP + 1, arena.z() + (int) Math.round(Math.sin(a) * (arena.radius() + 1))) == null) gaps++;
             else walls++;
         }
         assertTrue(gaps > 90 && walls > 90, gaps + " open, " + walls + " walled");
     }
 
-    @ParameterizedTest @ValueSource(booleans = {false, true}) void theEntryIsOnTheIslandAndOffTheArenaAndTheCourses(boolean mace) {
-        HubPlan.Arena arena = mace ? plan.mace : plan.arena;
+    @Test void theEntryIsOnTheIslandAndOffTheArenaAndTheCourses() {
         HubPlan.Pad e = arena.entry();
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) assertNotNull(at(e.x() + x, HubPlan.TOP, e.z() + z));
         // Where the feather leads: ground, room to stand, not on the plate again.
-        HubPlan.Cell out = arena.exit();
-        int x = out.x(), z = out.z();
+        int x = arena.exit().x(), z = arena.exit().z();
         assertNotNull(at(x, HubPlan.TOP, z));
         assertNull(at(x, HubPlan.TOP + 1, z));
         assertNull(at(x, HubPlan.TOP + 2, z));
         assertFalse(e.holds(x + 0.5, HubPlan.TOP + 1, z + 0.5));
-        assertTrue(arena.outside(x, z));
-        for (HubPlan.Cell c : arena.starts()) assertFalse(arena.outside(c.x() + 0.5, c.z() + 0.5));
         for (var course : plan.courses())
             for (var p : course.pads()) {
                 assertFalse(arena.holds(p.x() + 0.5, p.y() + 1, p.z() + 0.5));
@@ -62,27 +55,44 @@ class ArenaTest {
     }
 
     @Test void hitsAreVanillas() {
-        assertEquals(1, SwordRules.charge(13));
-        assertFalse(SwordRules.strong(SwordRules.charge(10)));
-        assertTrue(SwordRules.strong(SwordRules.charge(11)));
-        // Sharpness II makes 7 into 8.5 and a critical hit 12. Diamond armour lets 28.5 and 32 percent through, its Protection 36 percent of that.
-        assertEquals(0.872, SwordRules.afterArmour(SwordRules.damage(1, false)), 0.01);
-        assertEquals(1.382, SwordRules.afterArmour(SwordRules.damage(1, true)), 0.01);
-        assertTrue(SwordRules.damage(SwordRules.charge(1), false) < 2, "clicking fast is weak");
-        assertTrue(SwordRules.knockback(true, true)[0] > SwordRules.knockback(false, true)[0]);
+        var sword = AxeRules.Weapon.SWORD;
+        var axe = AxeRules.Weapon.AXE;
+        assertEquals(1, sword.charge(13));
+        assertFalse(AxeRules.strong(sword.charge(10)));
+        assertTrue(AxeRules.strong(sword.charge(11)));
+        assertFalse(AxeRules.strong(axe.charge(17)));
+        assertTrue(AxeRules.strong(axe.charge(18)));
+        // Diamond armour without enchantments: 27, 28.9 and 33.5 percent of 7, 9 and 13.5 get through.
+        assertEquals(1.89, AxeRules.afterArmour(sword.damage(1, false)), 0.01);
+        assertEquals(2.61, AxeRules.afterArmour(axe.damage(1, false)), 0.01);
+        assertEquals(4.52, AxeRules.afterArmour(axe.damage(1, true)), 0.01);
+        assertTrue(sword.damage(sword.charge(1), false) < 2, "clicking fast is weak");
+        assertTrue(AxeRules.knockback(true, true)[0] > AxeRules.knockback(false, true)[0]);
     }
 
-    @Test void smashesAreVanillas() {
-        assertEquals(1, MaceRules.charge(33));
-        assertEquals(6, MaceRules.damage(1, 1.5, false), 1e-9);
-        // Seven blocks: 12 + 8 for the fall, 10.5 for Density III, 6 for the mace, and half as much again for the critical hit.
-        assertEquals(54.75, MaceRules.damage(1, 7, true), 1e-9);
-        assertEquals(22 + 2 + 15, MaceRules.bonus(10), 1e-9);
-        double seven = SwordRules.afterArmour(MaceRules.damage(1, 7, true));
-        assertTrue(seven > 10 && seven < 20, "two smashes after a wind charge, not one: " + seven);
-        assertTrue(SwordRules.afterArmour(MaceRules.damage(1, 0, false)) < 1);
-        assertEquals(0, MaceRules.shock(4, 10));
-        assertEquals(2 * MaceRules.shock(1, 4), MaceRules.shock(1, 6), 1e-9);
+    @Test void aShieldCoversTheFront() {
+        // Yaw 0 looks along z, 90 against x.
+        assertTrue(AxeRules.faces(0, 0, 1));
+        assertFalse(AxeRules.faces(0, 0, -1));
+        assertTrue(AxeRules.faces(0, 5, 1));
+        assertTrue(AxeRules.faces(90, -1, 0));
+        assertFalse(AxeRules.faces(270, -1, 0));
+    }
+
+    @Test void arrowsAreVanillas() {
+        assertEquals(1, AxeRules.draw(20));
+        assertTrue(AxeRules.draw(2) < 0.1 && AxeRules.draw(3) > 0.1);
+        assertEquals(6, AxeRules.arrow(AxeRules.BOW, false, 0.99));
+        assertEquals(6, AxeRules.arrow(AxeRules.BOW, true, 0));
+        assertEquals(10, AxeRules.arrow(AxeRules.BOW, true, 0.99));
+        assertEquals(11, AxeRules.arrow(AxeRules.CROSSBOW, true, 0.99));
+    }
+
+    @Test void theArenaIsClearOfTheRest() {
+        // Nothing of the plaza's island, the courses or the crystals around it within reach of the wall.
+        for (var course : plan.courses())
+            for (var p : course.pads()) assertTrue(Math.hypot(p.x() - arena.x(), p.z() - arena.z()) > arena.radius() + 3, p.toString());
+        assertTrue(arena.z() - arena.radius() > HubPlan.RADIUS + 10);
     }
 
     @Test void theMostWinsComeFirst(@TempDir Path dir) {

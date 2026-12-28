@@ -119,23 +119,19 @@ Checked so far on a Mac with two vanilla 26.4 clients, a scratch game server, It
 - [ ] Going to main and back with `/lobby` connects the voice chat each time, to the right server
 - [ ] A NeoForge client connects as well as a Fabric one
 
-### The lobby's sword arena
+### The lobby's arena
 
 **Kind:** Needs testing · **Environment:** the live lobby, two or more real 26.4.1 clients
 
-- [ ] Hits, critical hits and knockback feel like vanilla, also at a ping of 100 ms or more
+Checked on the real lobby server with four server-side players: hits, shield, bow, crossbow, arrows, wins, falls and the way out.
+
+- [ ] Hits, critical hits, knockback and blocking feel like vanilla, also at a ping of 100 ms or more
+- [ ] An axe on a raised shield shows the shield's cooldown, and it can be raised again after 5 seconds
+- [ ] Arrows fly smoothly, stick where they land and can be picked up; the bow and crossbow animations are right
 - [ ] Players can be knocked through the gaps, and the win goes to whoever hit them
-- [ ] The spear, wind charges and compass come back in the player's own slots after the feather
+- [ ] The kit stays in the player's own slots after a loss, and the hub's items come back after the feather
 - [ ] Wind charges thrown from the plaza don't move fighters
-- [ ] The island, the sign and the board look right, and the armour bar shows full diamond
-
-### The lobby's mace arena
-
-**Kind:** Needs testing · **Environment:** the live lobby, two or more real 26.4.1 clients
-
-- [ ] A wind charge at the feet and a hit on the way down smash, also at a ping of 100 ms or more
-- [ ] Wind Burst throws the attacker up again, and they can steer to the next smash
-- [ ] The island, the mace on its floor, the sign and the board look right
+- [ ] The island, the letter on its floor, the crystals, the sign and the board look right
 
 ### The built-in hub with a real client · #11
 

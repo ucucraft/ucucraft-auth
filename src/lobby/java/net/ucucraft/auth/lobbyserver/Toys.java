@@ -6,6 +6,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.kyori.adventure.sound.Sound;
@@ -78,14 +80,20 @@ final class Toys {
     private final Motion motion;
     private final Parkour parkour;
     private final Predicate<Player> busy;
+    /** Whether the first one's wind moves the second, and what to do when it did. */
+    private final BiPredicate<Player, Player> reaches;
+    private final BiConsumer<Player, Player> pushed;
     /** What the compass does. */
     private final Consumer<Player> play;
     /** When each player may use each toy again, by "slot uuid". */
     private final Map<String, Long> ready = new ConcurrentHashMap<>();
 
-    /** busy players hold other things, which these leave alone. */
-    Toys(Texts texts, Motion motion, Parkour parkour, Predicate<Player> busy, Consumer<Player> play) {
+    /** busy players hold other things, which these leave alone; their wind charges work as reaches says. */
+    Toys(Texts texts, Motion motion, Parkour parkour, Predicate<Player> busy, BiPredicate<Player, Player> reaches,
+         BiConsumer<Player, Player> pushed, Consumer<Player> play) {
         this.busy = busy;
+        this.reaches = reaches;
+        this.pushed = pushed;
         this.motion = motion;
         this.parkour = parkour;
         this.play = play;
@@ -210,7 +218,7 @@ final class Toys {
     private void blow(Player p) {
         parkour.usedToy(p);
         Pos eye = p.getPosition().add(0, p.getEyeHeight(), 0);
-        new WindCharge(p, motion, busy).setInstance(p.getInstance(), eye);
+        new WindCharge(p, motion, o -> !reaches.test(p, o), o -> pushed.accept(p, o)).setInstance(p.getInstance(), eye);
         p.getInstance().playSound(Sound.sound(SoundEvent.ENTITY_WIND_CHARGE_THROW, Sound.Source.PLAYER, 0.5f, 0.5f), p.getPosition());
     }
 

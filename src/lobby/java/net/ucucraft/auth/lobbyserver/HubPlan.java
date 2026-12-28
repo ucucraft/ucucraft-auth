@@ -8,7 +8,7 @@ import java.util.Map;
 /**
  * Where everything in the built-in hub stands, in the colours of the logo: snow and ice over black
  * stone, with purple flowers. An island with a plaza, crystals of ice around it, the logo itself
- * ahead of the spawn, two parkour courses and the sword arena. Only JDK types, so tests can check
+ * ahead of the spawn, two parkour courses and the arenas for sword and mace. Only JDK types, so tests can check
  * that every jump can be made.
  */
 final class HubPlan {
@@ -32,11 +32,21 @@ final class HubPlan {
     /** The first pad is the start and the last the finish. */
     record Course(String id, boolean toys, List<Pad> pads) {}
 
-    /** The sword arena: a round floor, the plate that leads there and where fighters start (their feet). */
+    /** An arena: a round floor, the plate that leads there and where fighters start (their feet). */
     record Arena(int x, int z, int radius, Pad entry, List<Cell> starts) {
         /** Whether feet at this place stand on its floor. */
         boolean holds(double px, double py, double pz) {
             return Math.abs(py - (TOP + 1)) < 1.6 && Math.hypot(px - x - 0.5, pz - z - 0.5) < radius + 1;
+        }
+
+        /** Whether this place is past the wall: on a crystal, or back on the plaza. */
+        boolean outside(double px, double pz) {
+            return Math.hypot(px - x - 0.5, pz - z - 0.5) > radius + 3;
+        }
+
+        /** Where the feather leads: beside the plate, towards the plaza. */
+        Cell exit() {
+            return new Cell(entry.x() - 2 * Integer.signum(entry.x()), TOP + 1, entry.z() - 4);
         }
     }
 
@@ -48,7 +58,7 @@ final class HubPlan {
     final Map<Cell, String> blocks = new HashMap<>();
     final Course classic;
     final Course wind;
-    final Arena arena;
+    final Arena arena, mace;
 
     HubPlan() {
         island();
@@ -58,11 +68,16 @@ final class HubPlan {
         wind = wind();
         build(classic, "minecraft:light_blue_concrete", "minecraft:sea_lantern");
         build(wind, "minecraft:amethyst_block", "minecraft:pearlescent_froglight[axis=y]");
-        arena = arena();
+        arena = arena(1, HubPlan::letter);
+        mace = arena(-1, HubPlan::mace);
     }
 
     List<Course> courses() {
         return List.of(classic, wind);
+    }
+
+    List<Arena> arenas() {
+        return List.of(arena, mace);
     }
 
     private void set(int x, int y, int z, String block) {
@@ -241,17 +256,25 @@ final class HubPlan {
     private static final String ICE = "minecraft:packed_ice", DEEP_ICE = "minecraft:blue_ice", SNOW = "minecraft:snow_block",
         DARK = "minecraft:polished_blackstone_bricks", LEAVES = "minecraft:flowering_azalea_leaves[persistent=true]";
 
-    /** Between two groups of crystals, past the parkour, straight ahead from the plate: the logo as an island. */
-    private Arena arena() {
-        int cx = 29, cz = 50, radius = 13;
+    /** What is drawn on the floor, from the middle of it. */
+    private interface Sign {
+        boolean at(int x, int z);
+    }
+
+    /**
+     * Between two groups of crystals, past the parkour, straight ahead from the plate: the logo as an
+     * island. One on each side (1 east, -1 west), with its own sign on the floor.
+     */
+    private Arena arena(int side, Sign sign) {
+        int cx = side * 29, cz = 50, radius = 13;
         for (int x = -radius - 2; x <= radius + 2; x++) {
             for (int z = -radius - 2; z <= radius + 2; z++) {
                 double r = Math.hypot(x, z);
                 if (r > radius + 1.5) continue;
                 boolean rim = r > radius;
-                set(cx + x, TOP, cz + z, rim ? DARK : floor(x, z));
+                set(cx + x, TOP, cz + z, rim ? DARK : floor(x, z, sign));
                 // Glass on top, so that nobody slides on the ice that shows through it.
-                String under = letter(x, z) && (Math.floorMod(x, 4) == 0 && Math.floorMod(z, 3) == 0) ? "minecraft:sea_lantern" : z > 0 ? ICE : DEEP_ICE;
+                String under = sign.at(x, z) && (Math.floorMod(x, 4) == 0 && Math.floorMod(z, 3) == 0) ? "minecraft:sea_lantern" : z > 0 ? ICE : DEEP_ICE;
                 set(cx + x, TOP - 1, cz + z, rim ? DARK : under);
                 // Blackstone below, then ice that ends in icicles.
                 int depth = 2 + (int) (Math.sqrt(1 - r / (radius + 2)) * 5);
@@ -288,7 +311,7 @@ final class HubPlan {
             double a = Math.PI / 4 * i;
             starts.add(new Cell(cx + (int) Math.round(Math.cos(a) * 9), TOP + 1, cz + (int) Math.round(Math.sin(a) * 9)));
         }
-        return new Arena(cx, cz, radius, gate(), List.copyOf(starts));
+        return new Arena(cx, cz, radius, gate(side), List.copyOf(starts));
     }
 
     /** The logo's U, eleven wide and thirteen high, its top away from the plaza. */
@@ -296,9 +319,15 @@ final class HubPlan {
         return Math.abs(x) <= 5 && Math.abs(z) <= 6 && (Math.abs(x) >= 3 || z <= -4);
     }
 
-    /** The letter from snow at the top to deep blue at the bottom, on the logo's black. */
-    private static String floor(int x, int z) {
-        if (!letter(x, z)) return (x + z) % 2 == 0 ? "minecraft:polished_blackstone" : DARK;
+    /** A mace, its head away from the plaza. */
+    private static boolean mace(int x, int z) {
+        boolean head = Math.abs(x) <= 4 && z >= 1 && z <= 7 && Math.abs(x) + Math.abs(z - 4) <= 6;
+        return head || Math.abs(x) <= 1 && z >= -8 && z <= 0 || Math.abs(x) <= 2 && z == -8;
+    }
+
+    /** The sign from snow at the top to deep blue at the bottom, on the logo's black. */
+    private static String floor(int x, int z, Sign sign) {
+        if (!sign.at(x, z)) return (x + z) % 2 == 0 ? "minecraft:polished_blackstone" : DARK;
         if (z == 6 || z == 5 && Math.abs(x) != 4 || z == 4 && Math.abs(x) == 5) return SNOW;
         return z > -4 ? "minecraft:light_blue_stained_glass" : "minecraft:blue_stained_glass";
     }
@@ -319,23 +348,23 @@ final class HubPlan {
         }
     }
 
-    /** The plate at the plaza's edge that leads to the arena, between two small pillars of ice. */
-    private Pad gate() {
-        Pad pad = new Pad(11, TOP, 19, 1, false);
+    /** The plate at the plaza's edge that leads to the arena on that side, between two small pillars of ice. */
+    private Pad gate(int east) {
+        Pad pad = new Pad(east * 11, TOP, 19, 1, false);
         for (int x = -4; x <= 3; x++) for (int z = -5; z <= 3; z++) {
-            String on = blocks.get(new Cell(pad.x() + x, TOP + 1, pad.z() + z));
-            if (on != null && on.contains("snow[")) blocks.remove(new Cell(pad.x() + x, TOP + 1, pad.z() + z));
+            String on = blocks.get(new Cell(pad.x() + east * x, TOP + 1, pad.z() + z));
+            if (on != null && on.contains("snow[")) blocks.remove(new Cell(pad.x() + east * x, TOP + 1, pad.z() + z));
         }
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) set(pad.x() + x, TOP, pad.z() + z, x == 0 && z == 0 ? "minecraft:sea_lantern" : "minecraft:light_blue_stained_glass");
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) set(pad.x() + x, TOP - 1, pad.z() + z, ICE);
         set(pad.x(), TOP + 1, pad.z(), "minecraft:light_weighted_pressure_plate");
         for (int side : new int[] {-1, 1}) {
-            int x = pad.x() - side * 2, z = pad.z() + side;
+            int x = pad.x() - east * side * 2, z = pad.z() + side;
             set(x, TOP, z, DARK);
             set(x, TOP + 1, z, DARK);
             for (int y = 2; y <= 4; y++) set(x, TOP + y, z, y == 4 ? ICE : DEEP_ICE);
             set(x, TOP + 5, z, "minecraft:snow[layers=5]");
-            set(x - side, TOP + 1, z, LEAVES);
+            set(x - east * side, TOP + 1, z, LEAVES);
         }
         return pad;
     }

@@ -33,7 +33,8 @@ public final class LobbyHost {
         "classic-sign", "wind-sign", "finish-sign", "classic-start", "wind-start", "checkpoint", "finish", "finish-best",
         "classic-record", "wind-record", "classic-board", "wind-board", "board-empty", "board-line-1", "board-line-2", "board-line-3", "board-line", "run-left", "run-toys",
         "arena-sign", "arena-title", "arena-leave", "arena-leave-lore", "arena-start", "arena-alone",
-        "arena-beat", "arena-pushed", "arena-fled", "arena-fell", "arena-streak", "arena-board", "arena-board-empty");
+        "arena-beat", "arena-pushed", "arena-fled", "arena-fell", "arena-streak", "arena-board", "arena-board-empty",
+        "mace-sign", "mace-title", "mace-start", "mace-board");
 
     private final ProxyAuth plugin;
     private volatile AutoCloseable running;

@@ -1,5 +1,6 @@
 package net.ucucraft.auth.lobbyserver;
 
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.kyori.adventure.sound.Sound;
 import net.minestom.server.coordinate.Pos;
@@ -20,16 +21,18 @@ final class WindCharge extends Entity {
 
     private final Player thrower;
     private final Motion motion;
-    /** Players the wind leaves alone: a fight is no place for it. */
+    /** Players the wind leaves alone, such as those in a fight the thrower is not in, and who hears of the others. */
     private final Predicate<Player> spared;
+    private final Consumer<Player> pushed;
     private final Vec direction;
     private int age;
 
-    WindCharge(Player thrower, Motion motion, Predicate<Player> spared) {
+    WindCharge(Player thrower, Motion motion, Predicate<Player> spared, Consumer<Player> pushed) {
         super(EntityType.WIND_CHARGE);
         this.thrower = thrower;
         this.motion = motion;
         this.spared = spared;
+        this.pushed = pushed;
         this.direction = thrower.getPosition().direction();
         hasPhysics = false;
         setNoGravity(true);
@@ -75,6 +78,7 @@ final class WindCharge extends Entity {
             Vec away = p.getPosition().add(0, p.getEyeHeight(), 0).sub(at).asVec();
             if (away.isZero()) continue;
             motion.push(p, away.normalize().mul((1 - distance) * STRENGTH));
+            pushed.accept(p);
         }
         world.sendGroupedPacket(new ParticlePacket(Particle.GUST_EMITTER_SMALL, at, Vec.ZERO, 0, 1));
         world.playSound(Sound.sound(SoundEvent.ENTITY_WIND_CHARGE_WIND_BURST, Sound.Source.PLAYER, 1f, 1f), at);

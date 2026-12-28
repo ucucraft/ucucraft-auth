@@ -81,9 +81,11 @@ final class Hub implements Generator {
             sign(world, new Pos(first.x() + 0.5, first.y() + 4, first.z() + 0.5), texts.of(course.id() + "-sign"), 1.2);
             sign(world, new Pos(last.x() + 0.5, last.y() + 4, last.z() + 0.5), texts.of("finish-sign"), 1.5);
         }
-        HubPlan.Arena arena = plan.arena;
-        sign(world, new Pos(arena.entry().x() + 0.5, HubPlan.TOP + 6.5, arena.entry().z() + 0.5), texts.of("arena-sign"), 1.2);
-        sign(world, new Pos(arena.x() + 0.5, HubPlan.TOP + 9, arena.z() + 0.5), texts.of("arena-title"), 5);
+        for (HubPlan.Arena arena : plan.arenas()) {
+            String id = arena == plan.mace ? Arena.MACE : Arena.SWORD;
+            sign(world, new Pos(arena.entry().x() + 0.5, HubPlan.TOP + 6.5, arena.entry().z() + 0.5), texts.of(id + "-sign"), 1.2);
+            sign(world, new Pos(arena.x() + 0.5, HubPlan.TOP + 9, arena.z() + 0.5), texts.of(id + "-title"), 5);
+        }
     }
 
     static Entity sign(Instance world, Pos at, Component text, double scale) {

@@ -289,3 +289,7 @@ hub:
   arena-streak: "<#d070d8>❄</#d070d8> <#a9d8f5><player></#a9d8f5><gray>: перемог на арені поспіль уже <white><n></white>!"
   arena-board: "<gradient:#ffffff:#a9d8f5:#7db2d9><b>Арена мечів: найбільше перемог"
   arena-board-empty: "<gray>Ще ніхто не переміг.\nБудьте першими!"
+  mace-sign: "<gradient:#ffffff:#e3b5ee:#d070d8><b>Арена булав</b></gradient>\n<gray>Станьте на плиту, щоб битися"
+  mace-title: "<gradient:#ffffff:#e3b5ee:#d070d8><b>Арена булав</b></gradient>"
+  mace-start: "<gray>Кожен проти кожного. Киньте заряд вітру собі під ноги й бийте, падаючи: що вище, то сильніший удар."
+  mace-board: "<gradient:#ffffff:#e3b5ee:#d070d8><b>Арена булав: найбільше перемог"

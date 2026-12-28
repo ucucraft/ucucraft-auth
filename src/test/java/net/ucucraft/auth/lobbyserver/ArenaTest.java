@@ -6,16 +6,18 @@ import java.nio.file.Path;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ArenaTest {
     private final HubPlan plan = new HubPlan();
-    private final HubPlan.Arena arena = plan.arena;
 
     private String at(int x, int y, int z) {
         return plan.blocks.get(new HubPlan.Cell(x, y, z));
     }
 
-    @Test void theFloorIsWholeClearAndNotSlippery() {
+    @ParameterizedTest @ValueSource(booleans = {false, true}) void theFloorIsWholeClearAndNotSlippery(boolean mace) {
+        HubPlan.Arena arena = mace ? plan.mace : plan.arena;
         for (int x = -arena.radius(); x <= arena.radius(); x++)
             for (int z = -arena.radius(); z <= arena.radius(); z++) {
                 if (Math.hypot(x, z) > arena.radius()) continue;
@@ -26,7 +28,8 @@ class ArenaTest {
             }
     }
 
-    @Test void fightersStartOnTheFloorAndTheWallHasGaps() {
+    @ParameterizedTest @ValueSource(booleans = {false, true}) void fightersStartOnTheFloorAndTheWallHasGaps(boolean mace) {
+        HubPlan.Arena arena = mace ? plan.mace : plan.arena;
         for (HubPlan.Cell c : arena.starts()) assertTrue(arena.holds(c.x() + 0.5, c.y(), c.z() + 0.5));
         int gaps = 0, walls = 0;
         for (int d = 0; d < 360; d++) {
@@ -37,15 +40,19 @@ class ArenaTest {
         assertTrue(gaps > 90 && walls > 90, gaps + " open, " + walls + " walled");
     }
 
-    @Test void theEntryIsOnTheIslandAndOffTheArenaAndTheCourses() {
+    @ParameterizedTest @ValueSource(booleans = {false, true}) void theEntryIsOnTheIslandAndOffTheArenaAndTheCourses(boolean mace) {
+        HubPlan.Arena arena = mace ? plan.mace : plan.arena;
         HubPlan.Pad e = arena.entry();
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) assertNotNull(at(e.x() + x, HubPlan.TOP, e.z() + z));
         // Where the feather leads: ground, room to stand, not on the plate again.
-        int x = e.x() - 2, z = e.z() - 4;
+        HubPlan.Cell out = arena.exit();
+        int x = out.x(), z = out.z();
         assertNotNull(at(x, HubPlan.TOP, z));
         assertNull(at(x, HubPlan.TOP + 1, z));
         assertNull(at(x, HubPlan.TOP + 2, z));
-        assertFalse(e.holds(e.x() - 1.5, HubPlan.TOP + 1, e.z() - 3.5));
+        assertFalse(e.holds(x + 0.5, HubPlan.TOP + 1, z + 0.5));
+        assertTrue(arena.outside(x, z));
+        for (HubPlan.Cell c : arena.starts()) assertFalse(arena.outside(c.x() + 0.5, c.z() + 0.5));
         for (var course : plan.courses())
             for (var p : course.pads()) {
                 assertFalse(arena.holds(p.x() + 0.5, p.y() + 1, p.z() + 0.5));
@@ -63,6 +70,19 @@ class ArenaTest {
         assertEquals(1.382, SwordRules.afterArmour(SwordRules.damage(1, true)), 0.01);
         assertTrue(SwordRules.damage(SwordRules.charge(1), false) < 2, "clicking fast is weak");
         assertTrue(SwordRules.knockback(true, true)[0] > SwordRules.knockback(false, true)[0]);
+    }
+
+    @Test void smashesAreVanillas() {
+        assertEquals(1, MaceRules.charge(33));
+        assertEquals(6, MaceRules.damage(1, 1.5, false), 1e-9);
+        // Seven blocks: 12 + 8 for the fall, 10.5 for Density III, 6 for the mace, and half as much again for the critical hit.
+        assertEquals(54.75, MaceRules.damage(1, 7, true), 1e-9);
+        assertEquals(22 + 2 + 15, MaceRules.bonus(10), 1e-9);
+        double seven = SwordRules.afterArmour(MaceRules.damage(1, 7, true));
+        assertTrue(seven > 10 && seven < 20, "two smashes after a wind charge, not one: " + seven);
+        assertTrue(SwordRules.afterArmour(MaceRules.damage(1, 0, false)) < 1);
+        assertEquals(0, MaceRules.shock(4, 10));
+        assertEquals(2 * MaceRules.shock(1, 4), MaceRules.shock(1, 6), 1e-9);
     }
 
     @Test void theMostWinsComeFirst(@TempDir Path dir) {

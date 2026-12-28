@@ -129,6 +129,14 @@ Checked so far on a Mac with two vanilla 26.4 clients, a scratch game server, It
 - [ ] Wind charges thrown from the plaza don't move fighters
 - [ ] The island, the sign and the board look right, and the armour bar shows full diamond
 
+### The lobby's mace arena
+
+**Kind:** Needs testing · **Environment:** the live lobby, two or more real 26.4.1 clients
+
+- [ ] A wind charge at the feet and a hit on the way down smash, also at a ping of 100 ms or more
+- [ ] Wind Burst throws the attacker up again, and they can steer to the next smash
+- [ ] The island, the mace on its floor, the sign and the board look right
+
 ### The built-in hub with a real client · #11
 
 **Kind:** Needs testing · **Environment:** real 26.4 client on the lobby (headless bots can't move or aim)

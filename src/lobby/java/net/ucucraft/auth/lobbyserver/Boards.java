@@ -31,9 +31,11 @@ final class Boards {
             // Ahead of players as they arrive, either side of the pool.
             put(world, c.id(), new Pos(side * 9 + 0.5, HubPlan.TOP + 1.8, -4.5));
         }
-        // Beside the way into the arena.
-        HubPlan.Pad entry = plan.arena.entry();
-        put(world, Arena.ID, new Pos(entry.x() + 6, HubPlan.TOP + 1.8, entry.z() + 1.5));
+        // Beside the way into each arena, on the outer side.
+        for (HubPlan.Arena a : plan.arenas()) {
+            HubPlan.Pad entry = a.entry();
+            put(world, a == plan.mace ? Arena.MACE : Arena.SWORD, new Pos(entry.x() + 0.5 + Integer.signum(entry.x()) * 5.5, HubPlan.TOP + 1.8, entry.z() + 1.5));
+        }
     }
 
     private void put(Instance world, String id, Pos at) {
@@ -46,6 +48,11 @@ final class Boards {
         boards.put(id, e);
     }
 
+    /** Whether the board counts wins instead of times. */
+    private static boolean fights(String id) {
+        return id.equals(Arena.SWORD) || id.equals(Arena.MACE);
+    }
+
     void update(String course) {
         Entity e = boards.get(course);
         if (e != null) e.editEntityMeta(TextDisplayMeta.class, m -> m.setText(text(course)));
@@ -54,11 +61,11 @@ final class Boards {
     private Component text(String course) {
         TextComponent.Builder out = Component.text().append(texts.of(course + "-board")).appendNewline();
         List<Records.Time> top = records.top(course, LINES);
-        if (top.isEmpty()) return out.appendNewline().append(texts.of(course.equals(Arena.ID) ? "arena-board-empty" : "board-empty")).build();
+        if (top.isEmpty()) return out.appendNewline().append(texts.of(fights(course) ? "arena-board-empty" : "board-empty")).build();
         for (int i = 0; i < top.size(); i++) {
             Records.Time t = top.get(i);
             out.appendNewline().append(texts.of(i < 3 ? "board-line-" + (i + 1) : "board-line",
-                "rank", String.valueOf(i + 1), "player", t.name(), "time", course.equals(Arena.ID) ? String.valueOf(-t.millis()) : Parkour.clock(t.millis())));
+                "rank", String.valueOf(i + 1), "player", t.name(), "time", fights(course) ? String.valueOf(-t.millis()) : Parkour.clock(t.millis())));
         }
         return out.build();
     }
